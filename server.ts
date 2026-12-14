@@ -1,0 +1,1029 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import dotenv from 'dotenv';
+import express, {type NextFunction, type Request, type Response} from 'express';
+import multer from 'multer';
+import type {
+  AzharGradeId,
+  PlatformReview,
+  StudentInquiry,
+  VideoComment,
+  VideoItem,
+} from './src/types.ts';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const DATA_DIR = path.resolve(__dirname, 'data');
+const UPLOADS_DIR = path.resolve(DATA_DIR, 'uploads');
+const VIDEOS_DIR = path.resolve(UPLOADS_DIR, 'videos');
+const STORE_PATH = path.resolve(DATA_DIR, 'store.json');
+const AUTH_PATH = path.resolve(DATA_DIR, 'teacher_auth.json');
+
+const TEACHER_CANONICAL_NAME = 'محمد المهر';
+// Pre-computed salted scrypt hash so no plaintext credential exists in source code.
+const INITIAL_PASSWORD_HASH =
+  'bb6566b513fa204ba0259a1b1a73f66c:33d363372084dea13295595a4ea43fa3c8025383dd61922ce9217d38472451265ac871dc1f450d30a35b4bf11d1abf2e9c900f3d67434047ecf431c01fe81389';
+
+const SESSION_SECRET =
+  process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+const VALID_GRADES = new Set<AzharGradeId>([
+  'prep-1',
+  'prep-2',
+  'prep-3',
+  'sec-1',
+  'sec-2',
+  'sec-3',
+]);
+
+const ALLOWED_VIDEO_EXTENSIONS = new Set([
+  '.mp4',
+  '.webm',
+  '.mov',
+  '.m4v',
+  '.mkv',
+  '.avi',
+  '.ogv',
+]);
+
+interface StoredVideo extends Omit<VideoItem, 'streamUrl' | 'commentsCount'> {
+  storedFileName: string;
+}
+
+interface StoredInquiry extends StudentInquiry {
+  studentKey: string;
+}
+
+interface StoreSchema {
+  videos: StoredVideo[];
+  comments: VideoComment[];
+  inquiries: StoredInquiry[];
+  reviews: PlatformReview[];
+}
+
+interface TeacherAuthRecord {
+  teacherName: string;
+  passwordHash: string;
+  updatedAt: string;
+}
+
+function ensureStorageReady(): void {
+  fs.mkdirSync(VIDEOS_DIR, {recursive: true});
+
+  if (!fs.existsSync(AUTH_PATH)) {
+    const initialAuth: TeacherAuthRecord = {
+      teacherName: TEACHER_CANONICAL_NAME,
+      passwordHash: INITIAL_PASSWORD_HASH,
+      updatedAt: new Date().toISOString(),
+    };
+    atomicWriteJson(AUTH_PATH, initialAuth);
+  }
+
+  if (!fs.existsSync(STORE_PATH)) {
+    const emptyStore: StoreSchema = {
+      videos: [],
+      comments: [],
+      inquiries: [],
+      reviews: [],
+    };
+    atomicWriteJson(STORE_PATH, emptyStore);
+  }
+}
+
+function atomicWriteJson(targetPath: string, data: unknown): void {
+  const dir = path.dirname(targetPath);
+  const tmpPath = path.join(
+    dir,
+    `.tmp-${path.basename(targetPath)}-${crypto.randomUUID()}.json`,
+  );
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmpPath, targetPath);
+}
+
+let writeQueue: Promise<void> = Promise.resolve();
+
+function readStore(): StoreSchema {
+  try {
+    const raw = fs.readFileSync(STORE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<StoreSchema>;
+    return {
+      videos: Array.isArray(parsed.videos) ? parsed.videos : [],
+      comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+      inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
+      reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+    };
+  } catch {
+    return {videos: [], comments: [], inquiries: [], reviews: []};
+  }
+}
+
+function mutateStore<T>(mutator: (store: StoreSchema) => T): Promise<T> {
+  const task = writeQueue.then(() => {
+    const store = readStore();
+    const result = mutator(store);
+    atomicWriteJson(STORE_PATH, store);
+    return result;
+  });
+  writeQueue = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
+}
+
+function readTeacherAuth(): TeacherAuthRecord {
+  try {
+    const raw = fs.readFileSync(AUTH_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<TeacherAuthRecord>;
+    if (
+      typeof parsed.teacherName === 'string' &&
+      typeof parsed.passwordHash === 'string' &&
+      parsed.passwordHash.includes(':')
+    ) {
+      return {
+        teacherName: parsed.teacherName,
+        passwordHash: parsed.passwordHash,
+        updatedAt: parsed.updatedAt || new Date().toISOString(),
+      };
+    }
+  } catch {
+    // Fall back to default seeded record
+  }
+  return {
+    teacherName: TEACHER_CANONICAL_NAME,
+    passwordHash: INITIAL_PASSWORD_HASH,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, hashHex] = parts;
+  if (!salt || !hashHex) return false;
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(hashHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function signTeacherToken(teacherName: string): string {
+  const payload = {
+    role: 'teacher',
+    name: teacherName,
+    exp: Date.now() + 24 * 60 * 60 * 1000,
+    jti: crypto.randomUUID(),
+  };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyTeacherToken(token: string): {name: string} | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(encoded)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf8'),
+    ) as {role?: string; name?: string; exp?: number};
+    if (
+      parsed.role !== 'teacher' ||
+      parsed.name !== TEACHER_CANONICAL_NAME ||
+      typeof parsed.exp !== 'number' ||
+      parsed.exp < Date.now()
+    ) {
+      return null;
+    }
+    return {name: parsed.name};
+  } catch {
+    return null;
+  }
+}
+
+function extractBearerToken(req: Request): string | null {
+  const auth = req.headers.authorization;
+  if (!auth || !auth.startsWith('Bearer ')) return null;
+  const token = auth.slice(7).trim();
+  return token.length > 0 ? token : null;
+}
+
+function requireTeacherAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const token = extractBearerToken(req);
+  if (!token) {
+    res.status(401).json({error: 'يلزم تسجيل دخول الأستاذ أولاً.'});
+    return;
+  }
+  const verified = verifyTeacherToken(token);
+  if (!verified) {
+    res.status(401).json({error: 'انتهت صلاحية الجلسة، يرجى إعادة الدخول.'});
+    return;
+  }
+  next();
+}
+
+// Simple in-memory login rate limiter
+const loginAttempts = new Map<string, {count: number; resetAt: number}>();
+
+function checkLoginRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = loginAttempts.get(ip);
+  if (!entry || entry.resetAt < now) {
+    loginAttempts.set(ip, {count: 1, resetAt: now + 15 * 60 * 1000});
+    return true;
+  }
+  if (entry.count >= 15) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function sanitizeText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLen);
+}
+
+function normalizeArabicName(input: string): string {
+  return input
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي');
+}
+
+function resolveVideoFilePath(storedFileName: string): string | null {
+  if (!storedFileName || storedFileName.includes('/') || storedFileName.includes('\\')) {
+    return null;
+  }
+  const resolved = path.resolve(VIDEOS_DIR, storedFileName);
+  if (!resolved.startsWith(VIDEOS_DIR + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
+
+function safeUnlink(filePath: string | null | undefined): void {
+  if (!filePath) return;
+  try {
+    const resolved = path.resolve(filePath);
+    if (
+      resolved.startsWith(VIDEOS_DIR + path.sep) &&
+      fs.existsSync(resolved)
+    ) {
+      fs.unlinkSync(resolved);
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+function toPublicVideo(video: StoredVideo, commentsCount: number): VideoItem {
+  return {
+    id: video.id,
+    title: video.title,
+    gradeId: video.gradeId,
+    branch: video.branch,
+    description: video.description,
+    mimeType: video.mimeType,
+    fileSize: video.fileSize,
+    originalName: video.originalName,
+    streamUrl: `/api/videos/${video.id}/stream`,
+    createdAt: video.createdAt,
+    commentsCount,
+  };
+}
+
+function generateTrackingCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let part1 = '';
+  let part2 = '';
+  for (let i = 0; i < 4; i++) {
+    part1 += chars[crypto.randomInt(0, chars.length)];
+  }
+  for (let i = 0; i < 3; i++) {
+    part2 += chars[crypto.randomInt(0, chars.length)];
+  }
+  return `MHR-${part1}-${part2}`;
+}
+
+ensureStorageReady();
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(express.json({limit: '1mb'}));
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, VIDEOS_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const safeExt = ALLOWED_VIDEO_EXTENSIONS.has(ext) ? ext : '.mp4';
+    cb(null, `${crypto.randomUUID()}${safeExt}`);
+  },
+});
+
+const uploadVideo = multer({
+  storage,
+  limits: {
+    fileSize: 500 * 1024 * 1024, // 500 MB max per video
+  },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const isVideoMime =
+      typeof file.mimetype === 'string' && file.mimetype.startsWith('video/');
+    if (isVideoMime || ALLOWED_VIDEO_EXTENSIONS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('يُسمح برفع ملفات الفيديو فقط (MP4, WebM, MOV, MKV).'));
+    }
+  },
+});
+
+// ==================== Auth Routes (Teacher Only — No Registration) ====================
+
+app.post('/api/auth/login', (req: Request, res: Response) => {
+  const clientIp = req.ip || 'unknown';
+  if (!checkLoginRateLimit(clientIp)) {
+    res.status(429).json({
+      error: 'تم تجاوز عدد محاولات الدخول المسموح بها. يرجى الانتظار 15 دقيقة.',
+    });
+    return;
+  }
+
+  const submittedName = sanitizeText(req.body?.name, 80);
+  const submittedPassword =
+    typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (!submittedName || !submittedPassword) {
+    res.status(400).json({error: 'يرجى إدخال الاسم وكلمة المرور.'});
+    return;
+  }
+
+  const authRecord = readTeacherAuth();
+  const isNameExact =
+    submittedName.replace(/\s+/g, ' ') === authRecord.teacherName ||
+    normalizeArabicName(submittedName) ===
+      normalizeArabicName(authRecord.teacherName);
+
+  // Constant-time style verification: always verify password hash even if name mismatches
+  const isPasswordValid = verifyPassword(
+    submittedPassword,
+    authRecord.passwordHash,
+  );
+
+  if (!isNameExact || !isPasswordValid) {
+    res.status(401).json({
+      error: 'بيانات الدخول غير صحيحة. الدخول مقتصر على الأستاذ محمد المهر فقط.',
+    });
+    return;
+  }
+
+  const token = signTeacherToken(authRecord.teacherName);
+  res.json({
+    token,
+    teacherName: authRecord.teacherName,
+  });
+});
+
+app.get('/api/auth/session', (req: Request, res: Response) => {
+  const token = extractBearerToken(req);
+  if (!token) {
+    res.status(401).json({authenticated: false});
+    return;
+  }
+  const verified = verifyTeacherToken(token);
+  if (!verified) {
+    res.status(401).json({authenticated: false});
+    return;
+  }
+  res.json({authenticated: true, teacherName: verified.name});
+});
+
+app.post(
+  '/api/auth/change-password',
+  requireTeacherAuth,
+  (req: Request, res: Response) => {
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string'
+        ? req.body.currentPassword
+        : '';
+    const newPassword =
+      typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      res.status(400).json({
+        error: 'كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.',
+      });
+      return;
+    }
+
+    const authRecord = readTeacherAuth();
+    if (!verifyPassword(currentPassword, authRecord.passwordHash)) {
+      res.status(401).json({error: 'كلمة المرور الحالية غير صحيحة.'});
+      return;
+    }
+
+    const updatedRecord: TeacherAuthRecord = {
+      teacherName: authRecord.teacherName,
+      passwordHash: hashPassword(newPassword),
+      updatedAt: new Date().toISOString(),
+    };
+    atomicWriteJson(AUTH_PATH, updatedRecord);
+    res.json({ok: true});
+  },
+);
+
+// ==================== Public Video & Comments Routes ====================
+
+app.get('/api/videos', (req: Request, res: Response) => {
+  const store = readStore();
+  const gradeFilter =
+    typeof req.query.gradeId === 'string' ? req.query.gradeId : '';
+  const branchFilter =
+    typeof req.query.branch === 'string' ? req.query.branch.trim() : '';
+
+  const commentCounts = new Map<string, number>();
+  for (const c of store.comments) {
+    commentCounts.set(c.videoId, (commentCounts.get(c.videoId) || 0) + 1);
+  }
+
+  let items = store.videos;
+  if (gradeFilter && VALID_GRADES.has(gradeFilter as AzharGradeId)) {
+    items = items.filter((v) => v.gradeId === gradeFilter);
+  }
+  if (branchFilter) {
+    items = items.filter((v) => v.branch === branchFilter);
+  }
+
+  const publicVideos = [...items]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .map((v) => toPublicVideo(v, commentCounts.get(v.id) || 0));
+
+  res.json({videos: publicVideos});
+});
+
+app.get('/api/videos/:id/stream', (req: Request, res: Response) => {
+  const store = readStore();
+  const video = store.videos.find((v) => v.id === req.params.id);
+  if (!video) {
+    res.status(404).json({error: 'الفيديو غير موجود.'});
+    return;
+  }
+
+  const filePath = resolveVideoFilePath(video.storedFileName);
+  if (!filePath || !fs.existsSync(filePath)) {
+    res.status(404).json({error: 'ملف الفيديو غير متاح على الخادم.'});
+    return;
+  }
+
+  const stat = fs.statSync(filePath);
+  const fileSize = stat.size;
+  const range = req.headers.range;
+  const contentType = video.mimeType || 'video/mp4';
+
+  if (range) {
+    const parts = range.replace(/bytes=/, '').split('-');
+    const start = Number.parseInt(parts[0] || '0', 10);
+    const end = parts[1]
+      ? Math.min(Number.parseInt(parts[1], 10), fileSize - 1)
+      : fileSize - 1;
+
+    if (
+      Number.isNaN(start) ||
+      Number.isNaN(end) ||
+      start < 0 ||
+      start >= fileSize ||
+      end < start
+    ) {
+      res.status(416).setHeader('Content-Range', `bytes */${fileSize}`).end();
+      return;
+    }
+
+    const chunkSize = end - start + 1;
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunkSize,
+      'Content-Type': contentType,
+      'Cache-Control': 'private, max-age=3600',
+    });
+    fs.createReadStream(filePath, {start, end}).pipe(res);
+  } else {
+    res.writeHead(200, {
+      'Content-Length': fileSize,
+      'Accept-Ranges': 'bytes',
+      'Content-Type': contentType,
+      'Cache-Control': 'private, max-age=3600',
+    });
+    fs.createReadStream(filePath).pipe(res);
+  }
+});
+
+app.get('/api/videos/:id/comments', (req: Request, res: Response) => {
+  const store = readStore();
+  const videoExists = store.videos.some((v) => v.id === req.params.id);
+  if (!videoExists) {
+    res.status(404).json({error: 'الفيديو غير موجود.'});
+    return;
+  }
+
+  const comments = store.comments
+    .filter((c) => c.videoId === req.params.id)
+    .sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
+
+  res.json({comments});
+});
+
+app.post('/api/videos/:id/comments', async (req: Request, res: Response) => {
+  const videoId = String(req.params.id || '');
+  const content = sanitizeText(req.body?.content, 1000);
+  const rawAuthor = sanitizeText(req.body?.authorName, 80);
+
+  if (!content) {
+    res.status(400).json({error: 'يرجى كتابة نص التعليق.'});
+    return;
+  }
+
+  const token = extractBearerToken(req);
+  const teacherSession = token ? verifyTeacherToken(token) : null;
+  const isTeacher = Boolean(teacherSession);
+  const authorName = isTeacher
+    ? `الأستاذ ${TEACHER_CANONICAL_NAME}`
+    : rawAuthor;
+
+  if (!authorName) {
+    res.status(400).json({error: 'يرجى كتابة اسم الطالب.'});
+    return;
+  }
+
+  const result = await mutateStore((store) => {
+    const videoExists = store.videos.some((v) => v.id === videoId);
+    if (!videoExists) return null;
+
+    const comment: VideoComment = {
+      id: crypto.randomUUID(),
+      videoId,
+      authorName,
+      content,
+      isTeacher,
+      createdAt: new Date().toISOString(),
+    };
+    store.comments.push(comment);
+    return comment;
+  });
+
+  if (!result) {
+    res.status(404).json({error: 'الفيديو غير موجود.'});
+    return;
+  }
+
+  res.status(201).json({comment: result});
+});
+
+// ==================== Admin Video & Comment Routes ====================
+
+app.post(
+  '/api/admin/videos',
+  requireTeacherAuth,
+  uploadVideo.single('video'),
+  async (req: Request, res: Response) => {
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({error: 'يرجى اختيار ملف فيديو من جهازك للرفع.'});
+      return;
+    }
+
+    const title = sanitizeText(req.body?.title, 150);
+    const gradeId = sanitizeText(req.body?.gradeId, 20) as AzharGradeId;
+    const branch = sanitizeText(req.body?.branch, 80);
+    const description = sanitizeText(req.body?.description, 2000);
+
+    if (!title || !VALID_GRADES.has(gradeId) || !branch) {
+      safeUnlink(file.path);
+      res.status(400).json({
+        error: 'يرجى تحديد عنوان الدرس والصف الأزهري والفرع.',
+      });
+      return;
+    }
+
+    const storedVideo: StoredVideo = {
+      id: crypto.randomUUID(),
+      title,
+      gradeId,
+      branch,
+      description,
+      mimeType: file.mimetype || 'video/mp4',
+      fileSize: file.size,
+      originalName: sanitizeText(file.originalname, 180) || 'lesson.mp4',
+      storedFileName: file.filename,
+      createdAt: new Date().toISOString(),
+    };
+
+    await mutateStore((store) => {
+      store.videos.push(storedVideo);
+    });
+
+    res.status(201).json({video: toPublicVideo(storedVideo, 0)});
+  },
+);
+
+app.delete(
+  '/api/admin/videos/:id',
+  requireTeacherAuth,
+  async (req: Request, res: Response) => {
+    const videoId = req.params.id;
+    const removed = await mutateStore((store) => {
+      const idx = store.videos.findIndex((v) => v.id === videoId);
+      if (idx === -1) return null;
+      const [deleted] = store.videos.splice(idx, 1);
+      store.comments = store.comments.filter((c) => c.videoId !== videoId);
+      return deleted;
+    });
+
+    if (!removed) {
+      res.status(404).json({error: 'الفيديو غير موجود.'});
+      return;
+    }
+
+    safeUnlink(resolveVideoFilePath(removed.storedFileName));
+    res.json({ok: true});
+  },
+);
+
+app.delete(
+  '/api/admin/comments/:id',
+  requireTeacherAuth,
+  async (req: Request, res: Response) => {
+    const commentId = req.params.id;
+    const deleted = await mutateStore((store) => {
+      const idx = store.comments.findIndex((c) => c.id === commentId);
+      if (idx === -1) return false;
+      store.comments.splice(idx, 1);
+      return true;
+    });
+
+    if (!deleted) {
+      res.status(404).json({error: 'التعليق غير موجود.'});
+      return;
+    }
+    res.json({ok: true});
+  },
+);
+
+// ==================== Confidential Student Inquiries (اسأل المستر) ====================
+
+function stripStudentKey(item: StoredInquiry): StudentInquiry {
+  return {
+    id: item.id,
+    trackingCode: item.trackingCode,
+    studentName: item.studentName,
+    gradeId: item.gradeId,
+    question: item.question,
+    teacherReply: item.teacherReply,
+    createdAt: item.createdAt,
+    repliedAt: item.repliedAt,
+  };
+}
+
+app.get('/api/inquiries', (req: Request, res: Response) => {
+  const studentKey = sanitizeText(req.headers['x-student-key'], 128);
+  const trackingCode = sanitizeText(req.query.trackingCode, 32).toUpperCase();
+
+  if ((!studentKey || studentKey.length < 16) && !trackingCode) {
+    res.json({inquiries: []});
+    return;
+  }
+
+  const store = readStore();
+  const matched = store.inquiries
+    .filter((inq) => {
+      if (trackingCode && inq.trackingCode === trackingCode) return true;
+      if (studentKey && studentKey.length >= 16 && inq.studentKey === studentKey) {
+        return true;
+      }
+      return false;
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .map(stripStudentKey);
+
+  res.json({inquiries: matched});
+});
+
+app.post('/api/inquiries', async (req: Request, res: Response) => {
+  const rawKey = sanitizeText(req.headers['x-student-key'], 128);
+  const studentKey =
+    rawKey.length >= 16 ? rawKey : crypto.randomBytes(24).toString('hex');
+
+  const studentName = sanitizeText(req.body?.studentName, 80);
+  const gradeId = sanitizeText(req.body?.gradeId, 20) as AzharGradeId;
+  const question = sanitizeText(req.body?.question, 2000);
+
+  if (!studentName || !VALID_GRADES.has(gradeId) || !question) {
+    res.status(400).json({
+      error: 'يرجى إدخال اسم الطالب والصف الأزهري ونص الاستفسار.',
+    });
+    return;
+  }
+
+  const inquiry: StoredInquiry = {
+    id: crypto.randomUUID(),
+    trackingCode: generateTrackingCode(),
+    studentKey,
+    studentName,
+    gradeId,
+    question,
+    teacherReply: null,
+    createdAt: new Date().toISOString(),
+    repliedAt: null,
+  };
+
+  await mutateStore((store) => {
+    store.inquiries.push(inquiry);
+  });
+
+  res.status(201).json({
+    inquiry: stripStudentKey(inquiry),
+    studentKey,
+  });
+});
+
+app.get(
+  '/api/admin/inquiries',
+  requireTeacherAuth,
+  (_req: Request, res: Response) => {
+    const store = readStore();
+    const sorted = [...store.inquiries]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+      .map(stripStudentKey);
+
+    res.json({inquiries: sorted});
+  },
+);
+
+app.post(
+  '/api/admin/inquiries/:id/reply',
+  requireTeacherAuth,
+  async (req: Request, res: Response) => {
+    const reply = sanitizeText(req.body?.reply, 3000);
+    if (!reply) {
+      res.status(400).json({error: 'يرجى كتابة الرد على استفسار الطالب.'});
+      return;
+    }
+
+    const updated = await mutateStore((store) => {
+      const target = store.inquiries.find((i) => i.id === req.params.id);
+      if (!target) return null;
+      target.teacherReply = reply;
+      target.repliedAt = new Date().toISOString();
+      return stripStudentKey(target);
+    });
+
+    if (!updated) {
+      res.status(404).json({error: 'الاستفسار غير موجود.'});
+      return;
+    }
+    res.json({inquiry: updated});
+  },
+);
+
+app.delete(
+  '/api/admin/inquiries/:id',
+  requireTeacherAuth,
+  async (req: Request, res: Response) => {
+    const removed = await mutateStore((store) => {
+      const idx = store.inquiries.findIndex((i) => i.id === req.params.id);
+      if (idx === -1) return false;
+      store.inquiries.splice(idx, 1);
+      return true;
+    });
+    if (!removed) {
+      res.status(404).json({error: 'الاستفسار غير موجود.'});
+      return;
+    }
+    res.json({ok: true});
+  },
+);
+
+// ==================== 5-Star Platform Ratings Routes ====================
+
+function computeReviewsSummary(reviews: PlatformReview[], includeHidden: boolean) {
+  const visible = reviews.filter((r) => r.isVisible);
+  const distribution: Record<1 | 2 | 3 | 4 | 5, number> = {
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 0,
+    5: 0,
+  };
+
+  let sum = 0;
+  for (const r of visible) {
+    const star = Math.min(5, Math.max(1, Math.round(r.rating))) as
+      | 1
+      | 2
+      | 3
+      | 4
+      | 5;
+    distribution[star] += 1;
+    sum += star;
+  }
+
+  const totalCount = visible.length;
+  const averageRating =
+    totalCount > 0 ? Math.round((sum / totalCount) * 10) / 10 : 0;
+
+  const list = (includeHidden ? reviews : visible)
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+  return {
+    reviews: list,
+    averageRating,
+    totalCount,
+    distribution,
+  };
+}
+
+app.get('/api/reviews', (_req: Request, res: Response) => {
+  const store = readStore();
+  res.json(computeReviewsSummary(store.reviews, false));
+});
+
+app.post('/api/reviews', async (req: Request, res: Response) => {
+  const studentName = sanitizeText(req.body?.studentName, 80);
+  const gradeId = sanitizeText(req.body?.gradeId, 20) as AzharGradeId;
+  const comment = sanitizeText(req.body?.comment, 1000);
+  const ratingNum = Number(req.body?.rating);
+
+  if (
+    !studentName ||
+    !VALID_GRADES.has(gradeId) ||
+    !comment ||
+    !Number.isInteger(ratingNum) ||
+    ratingNum < 1 ||
+    ratingNum > 5
+  ) {
+    res.status(400).json({
+      error: 'يرجى إدخال اسم الطالب والصف الأزهري والتقييم من 1 إلى 5 نجوم والتعليق.',
+    });
+    return;
+  }
+
+  const review: PlatformReview = {
+    id: crypto.randomUUID(),
+    studentName,
+    gradeId,
+    rating: ratingNum,
+    comment,
+    isVisible: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  await mutateStore((store) => {
+    store.reviews.push(review);
+  });
+
+  res.status(201).json({review});
+});
+
+app.get(
+  '/api/admin/reviews',
+  requireTeacherAuth,
+  (_req: Request, res: Response) => {
+    const store = readStore();
+    res.json(computeReviewsSummary(store.reviews, true));
+  },
+);
+
+app.patch(
+  '/api/admin/reviews/:id',
+  requireTeacherAuth,
+  async (req: Request, res: Response) => {
+    const isVisible = Boolean(req.body?.isVisible);
+    const updated = await mutateStore((store) => {
+      const target = store.reviews.find((r) => r.id === req.params.id);
+      if (!target) return null;
+      target.isVisible = isVisible;
+      return target;
+    });
+
+    if (!updated) {
+      res.status(404).json({error: 'التقييم غير موجود.'});
+      return;
+    }
+    res.json({review: updated});
+  },
+);
+
+app.delete(
+  '/api/admin/reviews/:id',
+  requireTeacherAuth,
+  async (req: Request, res: Response) => {
+    const removed = await mutateStore((store) => {
+      const idx = store.reviews.findIndex((r) => r.id === req.params.id);
+      if (idx === -1) return false;
+      store.reviews.splice(idx, 1);
+      return true;
+    });
+    if (!removed) {
+      res.status(404).json({error: 'التقييم غير موجود.'});
+      return;
+    }
+    res.json({ok: true});
+  },
+);
+
+// Error handler for Multer & unexpected upload errors
+app.use(
+  (err: Error, _req: Request, res: Response, _next: NextFunction): void => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({
+          error: 'حجم ملف الفيديو يتجاوز الحد الأقصى المسموح به (500 ميجابايت).',
+        });
+        return;
+      }
+      res.status(400).json({error: 'تعذر رفع ملف الفيديو، يرجى المحاولة مجدداً.'});
+      return;
+    }
+    res.status(400).json({error: err.message || 'حدث خطأ غير متوقع.'});
+  },
+);
+
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const {createServer: createViteServer} = await import('vite');
+    const vite = await createViteServer({
+      server: {middlewareMode: true},
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`منصة المهر server listening on port ${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

@@ -1,0 +1,6 @@
+{
+  "name": "منصة المهر",
+  "description": "المنصة التعليمية للأستاذ محمد المهر لطلاب المرحلتين الإعدادية والثانوية بالأزهر الشريف.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
