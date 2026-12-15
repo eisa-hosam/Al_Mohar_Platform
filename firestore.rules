@@ -1,0 +1,353 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== Reusable Security Primitives ====================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidGradeId(gradeId) {
+      return gradeId in ['prep-1', 'prep-2', 'prep-3', 'sec-1', 'sec-2', 'sec-3'];
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'eh1329706@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidThemeMap(theme) {
+      return theme is map
+        && theme.keys().hasAll(['presetId', 'bg', 'bgSecondary', 'surface', 'card', 'accent', 'accentLight', 'text', 'textMuted'])
+        && theme.keys().hasOnly(['presetId', 'bg', 'bgSecondary', 'surface', 'card', 'accent', 'accentLight', 'text', 'textMuted'])
+        && theme.presetId is string && theme.presetId.size() >= 1 && theme.presetId.size() <= 40
+        && isValidHexColor(theme.bg)
+        && isValidHexColor(theme.bgSecondary)
+        && isValidHexColor(theme.surface)
+        && isValidHexColor(theme.card)
+        && isValidHexColor(theme.accent)
+        && isValidHexColor(theme.accentLight)
+        && isValidHexColor(theme.text)
+        && isValidHexColor(theme.textMuted);
+    }
+
+    // ==================== Entity Validation Blueprints ====================
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'providerId', 'photoURL', 'preferredTheme', 'lastLoginAt', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('providerId' in data) || (data.providerId is string && data.providerId.size() <= 50))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('preferredTheme' in data) || isValidThemeMap(data.preferredTheme))
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidThemeSetting(data) {
+      return data.keys().hasAll(['presetId', 'bg', 'bgSecondary', 'surface', 'card', 'accent', 'accentLight', 'text', 'textMuted', 'updatedAt'])
+        && data.keys().hasOnly(['presetId', 'bg', 'bgSecondary', 'surface', 'card', 'accent', 'accentLight', 'text', 'textMuted', 'updatedAt'])
+        && data.presetId is string && data.presetId.size() >= 1 && data.presetId.size() <= 40
+        && isValidHexColor(data.bg)
+        && isValidHexColor(data.bgSecondary)
+        && isValidHexColor(data.surface)
+        && isValidHexColor(data.card)
+        && isValidHexColor(data.accent)
+        && isValidHexColor(data.accentLight)
+        && isValidHexColor(data.text)
+        && isValidHexColor(data.textMuted)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidQuizOptions(opts) {
+      return opts is list && (
+        opts.size() == 0 || (
+          opts.size() == 4
+          && opts[0] is string && opts[0].size() >= 1 && opts[0].size() <= 200
+          && opts[1] is string && opts[1].size() >= 1 && opts[1].size() <= 200
+          && opts[2] is string && opts[2].size() >= 1 && opts[2].size() <= 200
+          && opts[3] is string && opts[3].size() >= 1 && opts[3].size() <= 200
+        )
+      );
+    }
+
+    function isValidQuizQuestionMap(q) {
+      return q is map
+        && q.keys().hasAll(['question', 'options', 'correctIndex'])
+        && q.keys().hasOnly(['question', 'options', 'correctIndex'])
+        && q.question is string && q.question.size() >= 1 && q.question.size() <= 500
+        && isValidQuizOptions(q.options) && q.options.size() == 4
+        && q.correctIndex is int && q.correctIndex >= 0 && q.correctIndex <= 3;
+    }
+
+    function isValidQuizQuestionsList(list) {
+      return list is list
+        && list.size() <= 3
+        && (list.size() < 1 || isValidQuizQuestionMap(list[0]))
+        && (list.size() < 2 || isValidQuizQuestionMap(list[1]))
+        && (list.size() < 3 || isValidQuizQuestionMap(list[2]));
+    }
+
+    function isValidVideo(data, videoId) {
+      return data.keys().hasAll([
+          'id', 'title', 'gradeId', 'branch', 'description', 'streamUrl',
+          'mimeType', 'fileSize', 'originalName', 'quizQuestion',
+          'quizOptions', 'quizCorrectIndex', 'commentsCount', 'teacherUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'gradeId', 'branch', 'description', 'streamUrl',
+          'mimeType', 'fileSize', 'originalName', 'quizQuestion',
+          'quizOptions', 'quizCorrectIndex', 'quizQuestions', 'commentsCount', 'teacherUid', 'createdAt'
+        ])
+        && data.id == videoId
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && isValidGradeId(data.gradeId)
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 80
+        && data.description is string && data.description.size() <= 2000
+        && data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 500
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100
+        && data.fileSize is number && data.fileSize >= 0
+        && data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 180
+        && data.quizQuestion is string && data.quizQuestion.size() <= 500
+        && isValidQuizOptions(data.quizOptions)
+        && data.quizCorrectIndex is int && data.quizCorrectIndex >= -1 && data.quizCorrectIndex <= 3
+        && (!('quizQuestions' in data) || isValidQuizQuestionsList(data.quizQuestions))
+        && data.commentsCount is int && data.commentsCount >= 0
+        && isValidId(data.teacherUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidComment(data, videoId) {
+      return data.keys().hasAll(['videoId', 'authorUid', 'authorName', 'content', 'isTeacher', 'createdAt'])
+        && data.keys().hasOnly(['videoId', 'authorUid', 'authorName', 'content', 'isTeacher', 'createdAt'])
+        && data.videoId == videoId
+        && isValidId(data.videoId)
+        && data.authorUid == request.auth.uid
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1000
+        && data.isTeacher is bool
+        && (data.isTeacher == false || isAdmin())
+        && data.createdAt == request.time;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll(['studentUid', 'studentName', 'videoId', 'videoTitle', 'gradeId', 'branch', 'certificateCode', 'issuedAt'])
+        && data.keys().hasOnly(['studentUid', 'studentName', 'videoId', 'videoTitle', 'gradeId', 'branch', 'certificateCode', 'issuedAt'])
+        && data.studentUid == request.auth.uid
+        && isValidId(data.studentUid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && isValidId(data.videoId)
+        && data.videoTitle is string && data.videoTitle.size() >= 1 && data.videoTitle.size() <= 150
+        && isValidGradeId(data.gradeId)
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 80
+        && data.certificateCode is string && data.certificateCode.size() >= 4 && data.certificateCode.size() <= 32
+        && data.issuedAt == request.time;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['authorUid', 'studentName', 'gradeId', 'rating', 'comment', 'isVisible', 'createdAt'])
+        && data.keys().hasOnly(['authorUid', 'studentName', 'gradeId', 'rating', 'comment', 'isVisible', 'createdAt'])
+        && data.authorUid == request.auth.uid
+        && isValidId(data.authorUid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && isValidGradeId(data.gradeId)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1000
+        && data.isVisible is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizSubmission(data) {
+      return data.keys().hasAll([
+          'videoId', 'videoTitle', 'gradeId', 'branch', 'studentUid',
+          'studentName', 'studentEmail', 'score', 'totalQuestions',
+          'allCorrect', 'selectedAnswers', 'submittedAt'
+        ])
+        && data.keys().hasOnly([
+          'videoId', 'videoTitle', 'gradeId', 'branch', 'studentUid',
+          'studentName', 'studentEmail', 'score', 'totalQuestions',
+          'allCorrect', 'selectedAnswers', 'submittedAt'
+        ])
+        && isValidId(data.videoId)
+        && data.videoTitle is string && data.videoTitle.size() >= 1 && data.videoTitle.size() <= 150
+        && isValidGradeId(data.gradeId)
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 80
+        && data.studentUid == request.auth.uid
+        && isValidId(data.studentUid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && data.studentEmail is string && data.studentEmail.size() <= 254
+        && data.score is int && data.score >= 0 && data.score <= 3
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 3
+        && data.score <= data.totalQuestions
+        && data.allCorrect is bool
+        && (data.allCorrect == (data.score == data.totalQuestions))
+        && data.selectedAnswers is list
+        && data.selectedAnswers.size() == data.totalQuestions
+        && data.selectedAnswers[0] is int
+        && data.submittedAt == request.time;
+    }
+
+    function isValidAdminVault(data) {
+      return data.keys().hasAll(['teacherName', 'recoveryPassword', 'updatedAt'])
+        && data.keys().hasOnly(['teacherName', 'recoveryPassword', 'updatedAt'])
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80
+        && data.recoveryPassword is string && data.recoveryPassword.size() >= 1 && data.recoveryPassword.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    // ==================== Collection Rules ====================
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminDoc(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'providerId', 'photoURL', 'preferredTheme', 'lastLoginAt', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isAdmin() && settingId == 'theme' && isValidThemeSetting(incoming());
+      allow delete: if false;
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(videoId)
+        && isValidVideo(incoming(), videoId)
+        && incoming().teacherUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(videoId)
+        && isValidVideo(incoming(), videoId)
+        && incoming().id == existing().id
+        && incoming().teacherUid == existing().teacherUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'gradeId', 'branch', 'description',
+          'quizQuestion', 'quizOptions', 'quizCorrectIndex', 'quizQuestions', 'commentsCount'
+        ]);
+      allow delete: if isAdmin() && isValidId(videoId);
+
+      match /comments/{commentId} {
+        allow get: if isValidId(videoId) && isValidId(commentId);
+        allow list: if isValidId(videoId);
+        allow create: if isSignedIn() && isValidId(videoId) && isValidId(commentId)
+          && isValidComment(incoming(), videoId);
+        allow update: if false;
+        allow delete: if isValidId(videoId) && isValidId(commentId)
+          && (isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid));
+      }
+    }
+
+    match /certificates/{certificateId} {
+      allow get: if isValidId(certificateId) && isSignedIn() && (existing().studentUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().studentUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(certificateId)
+        && isValidCertificate(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(certificateId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().isVisible == true || isAdmin());
+      allow list: if existing().isVisible == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().isVisible == true
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isVisible']);
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    match /quizSubmissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isSignedIn() && (existing().studentUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().studentUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(submissionId)
+        && isValidQuizSubmission(incoming());
+      allow update: if isSignedIn() && isValidId(submissionId)
+        && isValidQuizSubmission(incoming())
+        && incoming().studentUid == existing().studentUid
+        && incoming().videoId == existing().videoId;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    match /adminVault/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(docId) && isValidAdminVault(incoming());
+      allow update: if isAdmin() && isValidId(docId)
+        && isValidAdminVault(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['teacherName', 'recoveryPassword', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+  }
+}

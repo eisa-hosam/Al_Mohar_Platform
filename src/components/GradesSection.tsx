@@ -33,18 +33,21 @@ export default function GradesSection({
   return (
     <section
       id="grades"
-      className="border-b border-[#C8A24E]/15 py-16 sm:py-20"
+      className="border-b border-[var(--theme-accent)]/15 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-xs font-semibold text-[#C8A24E]">
-              طلاب الأزهر الشريف فقط · المرحلة الإعدادية والمرحلة الثانوية
-            </p>
-            <h2 className="font-amiri mt-2 text-3xl font-bold text-[#F4EFE6] sm:text-4xl">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[var(--theme-accent)]" />
+              <p className="text-xs font-semibold text-[var(--theme-accent)]">
+                طلاب الأزهر الشريف فقط · المرحلة الإعدادية والمرحلة الثانوية
+              </p>
+            </div>
+            <h2 className="font-amiri mt-2.5 text-3xl font-bold text-[var(--theme-text)] sm:text-4xl">
               الصفوف الأزهرية الستة
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#CFC7B7]">
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--theme-text-muted)]">
               اختر صفّك الأزهري للانتقال مباشرة إلى دروسه وشروحاته المصورة. هذه
               الصفوف مخصّصة لطلاب المعاهد الأزهرية دون التعليم العام.
             </p>
@@ -54,15 +57,15 @@ export default function GradesSection({
           <div
             role="group"
             aria-label="تصفية حسب المرحلة الأزهرية"
-            className="inline-flex items-center gap-1 self-start rounded-lg border border-[#C8A24E]/20 bg-[#0B261D] p-1"
+            className="inline-flex items-center gap-1 self-start rounded-xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-1"
           >
             <button
               type="button"
               onClick={() => setStageFilter('all')}
-              className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 stageFilter === 'all'
-                  ? 'bg-[#C8A24E] text-[#061812]'
-                  : 'text-[#D7D0C3] hover:text-[#F4EFE6]'
+                  ? 'bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)]'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
             >
               جميع الصفوف
@@ -70,10 +73,10 @@ export default function GradesSection({
             <button
               type="button"
               onClick={() => setStageFilter('preparatory')}
-              className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 stageFilter === 'preparatory'
-                  ? 'bg-[#C8A24E] text-[#061812]'
-                  : 'text-[#D7D0C3] hover:text-[#F4EFE6]'
+                  ? 'bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)]'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
             >
               الإعدادية الأزهرية
@@ -81,10 +84,10 @@ export default function GradesSection({
             <button
               type="button"
               onClick={() => setStageFilter('secondary')}
-              className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 stageFilter === 'secondary'
-                  ? 'bg-[#C8A24E] text-[#061812]'
-                  : 'text-[#D7D0C3] hover:text-[#F4EFE6]'
+                  ? 'bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)]'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
             >
               الثانوية الأزهرية
@@ -102,34 +105,39 @@ export default function GradesSection({
                 key={grade.id}
                 type="button"
                 onClick={() => onSelectGrade(grade.id)}
-                className={`group flex flex-col justify-between rounded-xl border p-6 text-right transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E4CA88] ${
+                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 text-right transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent-light)] ${
                   isSelected
-                    ? 'border-[#C8A24E] bg-[#123A2C]'
-                    : 'border-[#C8A24E]/20 bg-[#0B261D] hover:-translate-y-0.5 hover:border-[#C8A24E]/60 hover:bg-[#0F3025]'
+                    ? 'border-[var(--theme-accent)] bg-[var(--theme-card)] shadow-lg'
+                    : 'border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] hover:-translate-y-0.5 hover:border-[var(--theme-accent)]/60 hover:bg-[var(--theme-card)]'
                 }`}
               >
+                <div
+                  aria-hidden="true"
+                  className="azhar-lattice-strip absolute inset-x-0 top-0 h-[2px] opacity-70"
+                />
+
                 <div>
-                  <div className="flex items-center justify-between gap-3 text-xs text-[#C8A24E]">
-                    <span>{grade.stageLabel}</span>
-                    <span className="font-amiri text-base font-bold tabular-nums">
+                  <div className="flex items-center justify-between gap-3 text-xs text-[var(--theme-accent)]">
+                    <span className="font-medium">{grade.stageLabel}</span>
+                    <span className="font-amiri text-lg font-bold tabular-nums">
                       {grade.orderLabel}
                     </span>
                   </div>
 
-                  <h3 className="font-amiri mt-3 text-2xl font-bold text-[#F4EFE6] group-hover:text-[#E4CA88]">
+                  <h3 className="font-amiri mt-3 text-2xl font-bold text-[var(--theme-text)] group-hover:text-[var(--theme-accent-light)]">
                     {grade.title}
                   </h3>
 
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#CFC7B7]">
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--theme-text-muted)]">
                     {grade.description}
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between border-t border-[#C8A24E]/15 pt-4 text-xs">
-                  <span className="text-[#D7D0C3] tabular-nums">
+                <div className="mt-6 flex items-center justify-between border-t border-[var(--theme-accent)]/15 pt-4 text-xs">
+                  <span className="text-[var(--theme-text-muted)] tabular-nums">
                     الدروس المتاحة: {lessonCount}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#E4CA88]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--theme-accent-light)]">
                     <span>عرض الدروس</span>
                     <ArrowLeft
                       className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1"

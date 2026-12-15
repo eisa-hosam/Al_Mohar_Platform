@@ -1,21 +1,32 @@
 @import "tailwindcss";
 
+:root {
+  --theme-bg: #F8FAFC;
+  --theme-bg-secondary: #F1F5F9;
+  --theme-surface: #FFFFFF;
+  --theme-card: #EFF6FF;
+  --theme-accent: #2563EB;
+  --theme-accent-light: #1D4ED8;
+  --theme-accent-contrast: #FFFFFF;
+  --theme-cta: #F97316;
+  --theme-cta-hover: #EA580C;
+  --theme-cta-contrast: #FFFFFF;
+  --theme-text: #1E293B;
+  --theme-text-muted: #475569;
+  --theme-danger: #B3261E;
+}
+
 @theme {
   --font-display: "Amiri", Georgia, serif;
   --font-sans: "Cairo", system-ui, -apple-system, sans-serif;
-  --color-emerald-deep: #061812;
-  --color-emerald-surface: #0b261d;
-  --color-emerald-card: #0f3025;
-  --color-gold-antique: #c8a24e;
-  --color-gold-light: #e4ca88;
-  --color-ivory: #f4efe6;
 }
 
 @layer base {
   html {
     font-family: "Cairo", system-ui, -apple-system, sans-serif;
-    background-color: #061812;
-    color: #f4efe6;
+    background-color: var(--theme-bg);
+    color: var(--theme-text);
+    scroll-behavior: smooth;
   }
 
   h1, h2, .font-amiri {
@@ -24,14 +35,65 @@
 }
 
 .azhar-geometric-bg {
+  background-color: var(--theme-bg);
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(200, 162, 78, 0.09) 0%, transparent 42%),
-    radial-gradient(circle at 82% 28%, rgba(16, 85, 62, 0.28) 0%, transparent 48%),
-    linear-gradient(180deg, #061812 0%, #082018 50%, #061812 100%);
+    radial-gradient(
+      circle at 15% 10%,
+      color-mix(in srgb, var(--theme-accent) 11%, transparent) 0%,
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 85% 24%,
+      color-mix(in srgb, var(--theme-card) 48%, transparent) 0%,
+      transparent 52%
+    ),
+    linear-gradient(
+      180deg,
+      var(--theme-bg) 0%,
+      var(--theme-bg-secondary) 52%,
+      var(--theme-bg) 100%
+    );
+}
+
+.azhar-lattice-strip {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--theme-accent) 45%, transparent) 50%,
+    transparent 100%
+  );
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Printable Teacher Credential Sheet */
+.print-only-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

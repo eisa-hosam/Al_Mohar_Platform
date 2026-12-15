@@ -1,16 +1,36 @@
 import {
+  Award,
+  CheckCircle2,
+  Download,
+  FileText,
   Film,
   MessageSquare,
   Play,
+  Printer,
   Send,
   Trash2,
   X,
 } from 'lucide-react';
 import {type FormEvent, useEffect, useState} from 'react';
 import {
+  exportCertificateHtml,
+  exportCertificatePng,
+} from '../exportUtils';
+import {
+  addCommentToFirestore,
+  deleteCommentFromFirestore,
+  fetchCommentsFromFirestore,
+  getCurrentUserIdToken,
+  issueCertificateInFirestore,
+  saveQuizSubmissionInFirestore,
+} from '../firebase';
+import {
   AZHAR_BRANCHES,
   AZHAR_GRADES,
   type AzharGradeId,
+  getVideoQuizQuestions,
+  type GoogleUserInfo,
+  type StudentCertificate,
   type VideoComment,
   type VideoItem,
 } from '../types';
@@ -20,7 +40,11 @@ interface VideosSectionProps {
   loading: boolean;
   selectedGrade: AzharGradeId | 'all';
   onChangeGrade: (grade: AzharGradeId | 'all') => void;
+  googleUser: GoogleUserInfo | null;
+  isFirebaseAdmin: boolean;
   teacherToken: string | null;
+  onGoogleSignIn: () => Promise<void>;
+  onPrintCertificate: (cert: StudentCertificate) => void;
   onRefreshVideos: () => void;
 }
 
@@ -45,7 +69,11 @@ export default function VideosSection({
   loading,
   selectedGrade,
   onChangeGrade,
+  googleUser,
+  isFirebaseAdmin,
   teacherToken,
+  onGoogleSignIn,
+  onPrintCertificate,
   onRefreshVideos,
 }: VideosSectionProps) {
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
@@ -56,6 +84,20 @@ export default function VideosSection({
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
+
+  // Post-Lesson 3-Question Quiz & Certificate State
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>(
+    {},
+  );
+  const [questionResults, setQuestionResults] = useState<boolean[] | null>(null);
+  const [certificateName, setCertificateName] = useState('');
+  const [quizFeedback, setQuizFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [issuingCert, setIssuingCert] = useState(false);
+  const [earnedCertificate, setEarnedCertificate] =
+    useState<StudentCertificate | null>(null);
 
   const dynamicBranches = Array.from(
     new Set([...AZHAR_BRANCHES, ...videos.map((v) => v.branch)]),
@@ -68,16 +110,26 @@ export default function VideosSection({
   });
 
   useEffect(() => {
+    if (googleUser?.displayName) {
+      setAuthorName((prev) => prev || googleUser.displayName);
+      setCertificateName((prev) => prev || googleUser.displayName);
+    }
+  }, [googleUser]);
+
+  useEffect(() => {
     if (!activeVideo) return;
     let cancelled = false;
     setCommentsLoading(true);
     setCommentError('');
+    setSelectedAnswers({});
+    setQuestionResults(null);
+    setQuizFeedback(null);
+    setEarnedCertificate(null);
 
-    fetch(`/api/videos/${activeVideo.id}/comments`)
-      .then((res) => res.json())
-      .then((data) => {
+    fetchCommentsFromFirestore(activeVideo.id)
+      .then((list) => {
         if (!cancelled) {
-          setComments(Array.isArray(data.comments) ? data.comments : []);
+          setComments(list);
         }
       })
       .catch(() => {
@@ -97,9 +149,16 @@ export default function VideosSection({
   async function handleCommentSubmit(e: FormEvent) {
     e.preventDefault();
     if (!activeVideo) return;
+    if (!googleUser) {
+      setCommentError('يرجى تسجيل الدخول أولاً لإضافة تعليق.');
+      return;
+    }
 
     const trimmedContent = commentText.trim();
-    const trimmedAuthor = teacherToken ? 'الأستاذ محمد المهر' : authorName.trim();
+    const isTeacherPoster = isFirebaseAdmin || Boolean(teacherToken);
+    const trimmedAuthor = isTeacherPoster
+      ? 'الأستاذ محمد المهر'
+      : authorName.trim() || googleUser.displayName;
 
     if (!trimmedAuthor || !trimmedContent) {
       setCommentError('يرجى كتابة الاسم ونص التعليق.');
@@ -110,85 +169,180 @@ export default function VideosSection({
     setCommentError('');
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (teacherToken) {
-        headers.Authorization = `Bearer ${teacherToken}`;
-      }
-
-      const res = await fetch(`/api/videos/${activeVideo.id}/comments`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          authorName: trimmedAuthor,
-          content: trimmedContent,
-        }),
+      const created = await addCommentToFirestore({
+        videoId: activeVideo.id,
+        authorUid: googleUser.uid,
+        authorName: trimmedAuthor,
+        content: trimmedContent,
+        isTeacher: isFirebaseAdmin,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setCommentError(data.error || 'تعذر إضافة التعليق.');
-        return;
-      }
 
-      setComments((prev) => [...prev, data.comment]);
+      setComments((prev) => [...prev, created]);
       setCommentText('');
       onRefreshVideos();
     } catch {
-      setCommentError('حدث خطأ في الاتصال بالخادم.');
+      setCommentError('تعذر حفظ التعليق في قاعدة البيانات، حاول مجدداً.');
     } finally {
       setSubmittingComment(false);
     }
   }
 
   async function handleDeleteComment(commentId: string) {
-    if (!teacherToken) return;
+    if (!activeVideo) return;
     try {
-      const res = await fetch(`/api/admin/comments/${commentId}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${teacherToken}`,
-        },
-      });
-      if (res.ok) {
-        setComments((prev) => prev.filter((c) => c.id !== commentId));
-        onRefreshVideos();
-      }
+      await deleteCommentFromFirestore(activeVideo.id, commentId);
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      onRefreshVideos();
     } catch {
-      // Ignore network failure
+      // Error surfaced via handleFirestoreError
+    }
+  }
+
+  const quizQuestions = activeVideo ? getVideoQuizQuestions(activeVideo) : [];
+  const hasQuiz = quizQuestions.length > 0;
+
+  async function handleQuizSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!activeVideo || !hasQuiz) return;
+    if (!googleUser) {
+      setQuizFeedback({
+        type: 'error',
+        message: 'سجّل دخولك أولاً لحفظ نتيجتك واستلام شهادة التقدير.',
+      });
+      return;
+    }
+
+    const answersArray: number[] = [];
+    for (let i = 0; i < quizQuestions.length; i++) {
+      const chosen = selectedAnswers[i];
+      if (typeof chosen !== 'number') {
+        setQuizFeedback({
+          type: 'error',
+          message: `يرجى اختيار إجابة للسؤال رقم ${i + 1} قبل إرسال الاختبار.`,
+        });
+        return;
+      }
+      answersArray.push(chosen);
+    }
+
+    const finalStudentName =
+      certificateName.trim() || googleUser.displayName || 'طالب أزهري';
+
+    const correctness = quizQuestions.map(
+      (q, i) => answersArray[i] === q.correctIndex,
+    );
+    const score = correctness.filter(Boolean).length;
+    const totalQuestions = quizQuestions.length;
+    setQuestionResults(correctness);
+
+    setIssuingCert(true);
+    setQuizFeedback(null);
+    try {
+      await saveQuizSubmissionInFirestore({
+        videoId: activeVideo.id,
+        videoTitle: activeVideo.title,
+        gradeId: activeVideo.gradeId,
+        branch: activeVideo.branch,
+        studentUid: googleUser.uid,
+        studentName: finalStudentName,
+        studentEmail: googleUser.email || '',
+        score,
+        totalQuestions,
+        selectedAnswers: answersArray,
+      });
+
+      try {
+        const idToken = await getCurrentUserIdToken();
+        if (idToken) {
+          await fetch('/api/quiz-submissions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              videoId: activeVideo.id,
+              videoTitle: activeVideo.title,
+              gradeId: activeVideo.gradeId,
+              branch: activeVideo.branch,
+              studentName: finalStudentName,
+              score,
+              totalQuestions,
+              selectedAnswers: answersArray,
+            }),
+          });
+        }
+      } catch {
+        // Server mirror is optional alongside Firestore
+      }
+
+      if (score < totalQuestions) {
+        setQuizFeedback({
+          type: 'error',
+          message: `حصلت على ${score} من ${totalQuestions}. أجب على جميع الأسئلة بشكل صحيح للحصول على شهادة التقدير — يمكنك المراجعة والمحاولة الآن.`,
+        });
+        return;
+      }
+
+      const cert = await issueCertificateInFirestore({
+        studentUid: googleUser.uid,
+        studentName: finalStudentName,
+        videoId: activeVideo.id,
+        videoTitle: activeVideo.title,
+        gradeId: activeVideo.gradeId,
+        branch: activeVideo.branch,
+      });
+      setEarnedCertificate(cert);
+      setQuizFeedback({
+        type: 'success',
+        message: `ما شاء الله! أجبت على جميع الأسئلة (${score} من ${totalQuestions}) بنجاح — تم إصدار شهادة التقدير وتسجيل اسمك لدى الأستاذ.`,
+      });
+    } catch {
+      setQuizFeedback({
+        type: 'error',
+        message: 'تعذر حفظ نتيجة الاختبار، يرجى المحاولة مرة أخرى.',
+      });
+    } finally {
+      setIssuingCert(false);
     }
   }
 
   return (
     <section
       id="videos"
-      className="border-b border-[#C8A24E]/15 py-16 sm:py-20"
+      className="border-b border-[var(--theme-accent)]/15 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-semibold text-[#C8A24E]">
-              مكتبة الشروحات المصورة
-            </p>
-            <h2 className="font-amiri mt-2 text-3xl font-bold text-[#F4EFE6] sm:text-4xl">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[var(--theme-accent)]" />
+              <p className="text-xs font-semibold text-[var(--theme-accent)]">
+                مكتبة الشروحات المصورة · محفوظة على Firebase
+              </p>
+            </div>
+            <h2 className="font-amiri mt-2.5 text-3xl font-bold text-[var(--theme-text)] sm:text-4xl">
               الدروس والفيديوهات التعليمية
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#CFC7B7]">
-              شاهد الدروس المرفوعة مباشرة من الأستاذ محمد المهر حسب الصف الأزهري
-              والفرع، وشارك بأسئلتك وتعليقاتك أسفل كل فيديو.
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--theme-text-muted)]">
+              شاهد الدروس المرفوعة مباشرة من الأستاذ محمد المهر، وأجب عن سؤال
+              كل درس للحصول على شهادة تقدير فورية قابلة للطباعة.
             </p>
           </div>
 
           {/* Branch Filter */}
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="branch-filter" className="text-xs text-[#CFC7B7]">
+            <label
+              htmlFor="branch-filter"
+              className="text-xs font-medium text-[var(--theme-text-muted)]"
+            >
               الفرع:
             </label>
             <select
               id="branch-filter"
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
-              className="min-h-[40px] rounded-lg border border-[#C8A24E]/25 bg-[#0B261D] px-3 py-2 text-xs font-medium text-[#F4EFE6] focus:border-[#C8A24E] focus:outline-none"
+              className="min-h-[40px] rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-surface)] px-3.5 py-2 text-xs font-medium text-[var(--theme-text)] focus:border-[var(--theme-accent)] focus:outline-none"
             >
               <option value="all">جميع الفروع</option>
               {dynamicBranches.map((branch) => (
@@ -209,10 +363,10 @@ export default function VideosSection({
           <button
             type="button"
             onClick={() => onChangeGrade('all')}
-            className={`min-h-[38px] rounded-lg border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`min-h-[38px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               selectedGrade === 'all'
-                ? 'border-[#C8A24E] bg-[#C8A24E] text-[#061812]'
-                : 'border-[#C8A24E]/20 bg-[#0B261D] text-[#D7D0C3] hover:border-[#C8A24E]/50 hover:text-[#F4EFE6]'
+                ? 'border-[var(--theme-accent)] bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)]'
+                : 'border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] text-[var(--theme-text-muted)] hover:border-[var(--theme-accent)]/55 hover:text-[var(--theme-text)]'
             }`}
           >
             كل الصفوف
@@ -222,10 +376,10 @@ export default function VideosSection({
               key={g.id}
               type="button"
               onClick={() => onChangeGrade(g.id)}
-              className={`min-h-[38px] rounded-lg border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[38px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 selectedGrade === g.id
-                  ? 'border-[#C8A24E] bg-[#C8A24E] text-[#061812]'
-                  : 'border-[#C8A24E]/20 bg-[#0B261D] text-[#D7D0C3] hover:border-[#C8A24E]/50 hover:text-[#F4EFE6]'
+                  ? 'border-[var(--theme-accent)] bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)]'
+                  : 'border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] text-[var(--theme-text-muted)] hover:border-[var(--theme-accent)]/55 hover:text-[var(--theme-text)]'
               }`}
             >
               {g.shortTitle}
@@ -236,71 +390,87 @@ export default function VideosSection({
         {/* Content Area */}
         <div className="mt-10">
           {loading ? (
-            <div className="rounded-xl border border-[#C8A24E]/20 bg-[#0B261D] p-12 text-center text-sm text-[#CFC7B7]">
+            <div className="rounded-2xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] p-12 text-center text-sm text-[var(--theme-text-muted)]">
               جارٍ تحميل مكتبة الدروس...
             </div>
           ) : filteredVideos.length === 0 ? (
-            <div className="rounded-xl border border-[#C8A24E]/20 bg-[#0B261D]/70 p-10 text-center sm:p-14">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-[#C8A24E]/30 bg-[#061812] text-[#C8A24E]">
+            <div className="rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)]/80 p-10 text-center sm:p-14">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--theme-accent)]/35 bg-[var(--theme-bg)] text-[var(--theme-accent)]">
                 <Film className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h3 className="font-amiri mt-4 text-2xl font-bold text-[#F4EFE6]">
+              <h3 className="font-amiri mt-4 text-2xl font-bold text-[var(--theme-text)]">
                 لا توجد فيديوهات مرفوعة في هذا القسم حالياً
               </h3>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#CFC7B7]">
+              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--theme-text-muted)]">
                 قسم الدروس جاهز، وسيقوم الأستاذ محمد المهر برفع الشروحات
                 المصورة قريباً بإذن الله لتبقى متاحة لطلاب الأزهر الشريف هنا.
               </p>
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredVideos.map((video) => (
-                <article
-                  key={video.id}
-                  className="flex flex-col justify-between rounded-xl border border-[#C8A24E]/25 bg-[#0B261D] p-6 transition-colors hover:border-[#C8A24E]/60"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#C8A24E]">
-                      <span>{getGradeTitle(video.gradeId)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{video.branch}</span>
+              {filteredVideos.map((video) => {
+                const videoQuizCount = getVideoQuizQuestions(video).length;
+                return (
+                  <article
+                    key={video.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-6 shadow-sm transition-colors hover:border-[var(--theme-accent)]/60"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--theme-accent)]">
+                        <span>{getGradeTitle(video.gradeId)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{video.branch}</span>
+                        {videoQuizCount > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--theme-accent-light)]">
+                              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {videoQuizCount === 1
+                                  ? 'اختبار وشهادة'
+                                  : `اختبار ${videoQuizCount} أسئلة وشهادة`}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <h3 className="font-amiri mt-3 text-2xl font-bold text-[var(--theme-text)]">
+                        {video.title}
+                      </h3>
+
+                      {video.description && (
+                        <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[var(--theme-text-muted)]">
+                          {video.description}
+                        </p>
+                      )}
                     </div>
 
-                    <h3 className="font-amiri mt-3 text-2xl font-bold text-[#F4EFE6]">
-                      {video.title}
-                    </h3>
+                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-[var(--theme-accent)]/15 pt-4">
+                      <div className="flex items-center gap-3 text-xs text-[var(--theme-text-muted)] tabular-nums">
+                        <span>{formatArabicDate(video.createdAt)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{video.commentsCount} تعليق</span>
+                      </div>
 
-                    {video.description && (
-                      <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-[#CFC7B7]">
-                        {video.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#C8A24E]/15 pt-4">
-                    <div className="flex items-center gap-3 text-xs text-[#B9B2A4] tabular-nums">
-                      <span>{formatArabicDate(video.createdAt)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{video.commentsCount} تعليق</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveVideo(video)}
+                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--theme-cta)] px-4 py-2 text-xs font-bold text-[var(--theme-cta-contrast)] whitespace-nowrap shadow-sm transition-colors hover:bg-[var(--theme-cta-hover)]"
+                      >
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>ابدأ الدرس</span>
+                      </button>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveVideo(video)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#C8A24E] px-4 py-2 text-xs font-bold text-[#061812] whitespace-nowrap shrink-0 transition-colors hover:bg-[#E4CA88]"
-                    >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>مشاهدة الدرس</span>
-                    </button>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
 
-      {/* Video Player & Interactive Comments Modal */}
+      {/* Video Player, Quiz Certificate & Firestore Comments Modal */}
       {activeVideo && (
         <div
           role="dialog"
@@ -308,17 +478,17 @@ export default function VideosSection({
           aria-labelledby="video-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
         >
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#C8A24E]/35 bg-[#071D16]">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-bg-secondary)]">
             {/* Modal Header */}
-            <div className="flex items-start justify-between gap-4 border-b border-[#C8A24E]/20 px-5 py-4 sm:px-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--theme-accent)]/20 px-5 py-4 sm:px-6">
               <div>
-                <p className="text-xs text-[#C8A24E]">
+                <p className="text-xs text-[var(--theme-accent)]">
                   {getGradeTitle(activeVideo.gradeId)} · {activeVideo.branch} ·{' '}
                   {formatArabicDate(activeVideo.createdAt)}
                 </p>
                 <h3
                   id="video-modal-title"
-                  className="font-amiri mt-1 text-2xl font-bold text-[#F4EFE6]"
+                  className="font-amiri mt-1 text-2xl font-bold text-[var(--theme-text)]"
                 >
                   {activeVideo.title}
                 </h3>
@@ -328,7 +498,7 @@ export default function VideosSection({
                 type="button"
                 aria-label="إغلاق مشغل الفيديو"
                 onClick={() => setActiveVideo(null)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C8A24E]/25 text-[#E4CA88] hover:bg-[#0F3025]"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--theme-accent)]/30 text-[var(--theme-accent-light)] hover:bg-[var(--theme-card)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -336,7 +506,7 @@ export default function VideosSection({
 
             {/* Scrollable Body */}
             <div className="overflow-y-auto p-5 sm:p-6">
-              <div className="overflow-hidden rounded-xl border border-[#C8A24E]/25 bg-black">
+              <div className="overflow-hidden rounded-xl border border-[var(--theme-accent)]/25 bg-black">
                 <video
                   key={activeVideo.id}
                   controls
@@ -348,19 +518,218 @@ export default function VideosSection({
               </div>
 
               {activeVideo.description && (
-                <div className="mt-5 rounded-xl border border-[#C8A24E]/15 bg-[#0B261D] p-4">
-                  <p className="text-xs font-semibold text-[#C8A24E]">
+                <div className="mt-5 rounded-xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] p-4">
+                  <p className="text-xs font-semibold text-[var(--theme-accent)]">
                     وصف الدرس
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#E5DEC9]">
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[var(--theme-text)]">
                     {activeVideo.description}
                   </p>
                 </div>
               )}
 
-              {/* Comments Section Below Video */}
-              <div className="mt-8 border-t border-[#C8A24E]/20 pt-6">
-                <div className="flex items-center gap-2 text-[#E4CA88]">
+              {/* Post-Lesson 3-Question Quiz & Certificate Section */}
+              {hasQuiz && (
+                <div className="mt-6 rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-surface)] p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-[var(--theme-accent-light)]">
+                      <Award className="h-5 w-5" aria-hidden="true" />
+                      <h4 className="font-amiri text-xl font-bold text-[var(--theme-text)]">
+                        اختبار بعد الدرس ({quizQuestions.length}{' '}
+                        {quizQuestions.length === 1 ? 'سؤال' : 'أسئلة'}) — أجب
+                        صحيحاً واحصل على شهادة تقدير
+                      </h4>
+                    </div>
+                  </div>
+
+                  {!googleUser ? (
+                    <div className="mt-4 rounded-xl border border-[var(--theme-accent)]/25 bg-[var(--theme-bg)] p-4 text-center">
+                      <p className="text-sm text-[var(--theme-text)]">
+                        سجّل دخولك (جوجل أو فيسبوك أو البريد الإلكتروني) لتجيب
+                        عن أسئلة الأستاذ محمد المهر ويُسجَّل اسمك في المتفوقين
+                        وتحصل على شهادة التقدير.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onGoogleSignIn}
+                        className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2 text-xs font-bold text-[var(--theme-accent-contrast)] hover:opacity-90"
+                      >
+                        <span>تسجيل الدخول الآن</span>
+                      </button>
+                    </div>
+                  ) : earnedCertificate ? (
+                    <div className="mt-4 rounded-2xl border-2 border-[var(--theme-accent)] bg-[var(--theme-card)] p-5 text-center">
+                      <CheckCircle2
+                        className="mx-auto h-9 w-9 text-[var(--theme-accent)]"
+                        aria-hidden="true"
+                      />
+                      <h5 className="font-amiri mt-2 text-2xl font-bold text-[var(--theme-accent)]">
+                        مبارك! أجبت على جميع الأسئلة إجابة صحيحة
+                      </h5>
+                      <p className="mt-1 text-sm text-[var(--theme-text)]">
+                        تم منح شهادة التقدير باسم:{' '}
+                        <strong>{earnedCertificate.studentName}</strong>
+                      </p>
+                      <p
+                        className="mt-1 font-mono text-xs text-[var(--theme-text-muted)]"
+                        dir="ltr"
+                      >
+                        {earnedCertificate.certificateCode}
+                      </p>
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void exportCertificatePng(earnedCertificate)
+                          }
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2 text-xs font-bold text-[var(--theme-accent-contrast)] hover:opacity-90"
+                        >
+                          <Download className="h-4 w-4" aria-hidden="true" />
+                          <span>تحميل الشهادة كصورة (PNG)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void exportCertificateHtml(earnedCertificate)
+                          }
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--theme-accent)]/50 bg-[var(--theme-surface)] px-4 py-2 text-xs font-bold text-[var(--theme-accent-light)] hover:bg-[var(--theme-bg)]"
+                        >
+                          <FileText className="h-4 w-4" aria-hidden="true" />
+                          <span>تصدير ورقة للطباعة (HTML)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onPrintCertificate(earnedCertificate)}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--theme-accent)]/35 px-4 py-2 text-xs font-semibold text-[var(--theme-text)] hover:bg-[var(--theme-surface)]"
+                        >
+                          <Printer className="h-4 w-4" aria-hidden="true" />
+                          <span>طباعة مباشرة</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleQuizSubmit} className="mt-4 space-y-5">
+                      <div>
+                        <label
+                          htmlFor="cert-student-name"
+                          className="mb-1.5 block text-xs font-semibold text-[var(--theme-text-muted)]"
+                        >
+                          اسمك الكامل الذي سيظهر للأستاذ وفي شهادة التقدير
+                        </label>
+                        <input
+                          id="cert-student-name"
+                          type="text"
+                          value={certificateName}
+                          onChange={(e) => setCertificateName(e.target.value)}
+                          placeholder="مثال: عبد الله محمد أحمد"
+                          maxLength={100}
+                          className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2 text-sm text-[var(--theme-text)] focus:border-[var(--theme-accent)] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-4">
+                        {quizQuestions.map((qItem, qIdx) => {
+                          const qResult =
+                            questionResults !== null
+                              ? questionResults[qIdx]
+                              : undefined;
+                          return (
+                            <div
+                              key={`${activeVideo.id}-q-${qIdx}`}
+                              className={`rounded-xl border p-4 ${
+                                qResult === true
+                                  ? 'border-[var(--theme-accent)] bg-[var(--theme-card)]'
+                                  : qResult === false
+                                    ? 'border-[var(--theme-danger)]/60 bg-[var(--theme-danger)]/5'
+                                    : 'border-[var(--theme-accent)]/25 bg-[var(--theme-bg)]'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[var(--theme-accent)]">
+                                  السؤال {qIdx + 1} من {quizQuestions.length}
+                                </span>
+                                {qResult === true && (
+                                  <span className="text-xs font-bold text-[var(--theme-accent)]">
+                                    إجابة صحيحة ✓
+                                  </span>
+                                )}
+                                {qResult === false && (
+                                  <span className="text-xs font-bold text-[var(--theme-danger)]">
+                                    يحتاج مراجعة ✗
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="mt-2 text-sm font-bold leading-relaxed text-[var(--theme-text)] sm:text-base">
+                                {qItem.question}
+                              </p>
+
+                              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                {qItem.options.map((opt, optIdx) => {
+                                  const isChosen =
+                                    selectedAnswers[qIdx] === optIdx;
+                                  return (
+                                    <button
+                                      key={`${activeVideo.id}-q-${qIdx}-opt-${optIdx}`}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedAnswers((prev) => ({
+                                          ...prev,
+                                          [qIdx]: optIdx,
+                                        }));
+                                        setQuestionResults(null);
+                                        setQuizFeedback(null);
+                                      }}
+                                      className={`rounded-xl border px-3.5 py-2.5 text-right text-sm font-medium transition-colors ${
+                                        isChosen
+                                          ? 'border-[var(--theme-accent)] bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)] font-bold'
+                                          : 'border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] text-[var(--theme-text)] hover:border-[var(--theme-accent)]/60'
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {quizFeedback && (
+                        <p
+                          className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                            quizFeedback.type === 'success'
+                              ? 'border-[var(--theme-accent)]/40 bg-[var(--theme-card)] text-[var(--theme-accent)]'
+                              : 'border-[var(--theme-danger)]/40 bg-[var(--theme-danger)]/10 text-[var(--theme-danger)]'
+                          }`}
+                        >
+                          {quizFeedback.message}
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={issuingCert}
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--theme-accent)] px-6 py-2.5 text-sm font-bold text-[var(--theme-accent-contrast)] hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Award className="h-4 w-4" aria-hidden="true" />
+                        <span>
+                          {issuingCert
+                            ? 'جارٍ التصحيح وإصدار الشهادة...'
+                            : 'إرسال الإجابات واستلام الشهادة'}
+                        </span>
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {/* Comments Section Below Video (Saved in Firebase Firestore) */}
+              <div className="mt-8 border-t border-[var(--theme-accent)]/20 pt-6">
+                <div className="flex items-center gap-2 text-[var(--theme-accent-light)]">
                   <MessageSquare className="h-5 w-5" aria-hidden="true" />
                   <h4 className="font-amiri text-xl font-bold">
                     التعليقات والمناقشة ({comments.length})
@@ -368,142 +737,172 @@ export default function VideosSection({
                 </div>
 
                 {/* Add Comment Form */}
-                <form
-                  onSubmit={handleCommentSubmit}
-                  className="mt-4 rounded-xl border border-[#C8A24E]/20 bg-[#0B261D] p-4"
-                >
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {!teacherToken ? (
-                      <div className="sm:col-span-1">
+                {!googleUser ? (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-4">
+                    <p className="text-xs leading-relaxed text-[var(--theme-text-muted)]">
+                      سجّل دخولك (جوجل أو فيسبوك أو البريد الإلكتروني) لإضافة
+                      تعليقك أو سؤالك أسفل الدرس (تُحفظ التعليقات في قاعدة
+                      بيانات Firebase).
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onGoogleSignIn}
+                      className="inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-xl bg-[var(--theme-accent)] px-4 py-1.5 text-xs font-bold text-[var(--theme-accent-contrast)] hover:opacity-90"
+                    >
+                      <span>تسجيل الدخول</span>
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleCommentSubmit}
+                    className="mt-4 rounded-xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] p-4"
+                  >
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {!isFirebaseAdmin && !teacherToken ? (
+                        <div className="sm:col-span-1">
+                          <label
+                            htmlFor="comment-author"
+                            className="mb-1 block text-xs text-[var(--theme-text-muted)]"
+                          >
+                            اسم الطالب
+                          </label>
+                          <input
+                            id="comment-author"
+                            type="text"
+                            value={authorName}
+                            onChange={(e) => setAuthorName(e.target.value)}
+                            placeholder="مثال: أحمد محمود"
+                            maxLength={80}
+                            className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3 py-2 text-sm text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 focus:border-[var(--theme-accent)] focus:outline-none"
+                          />
+                        </div>
+                      ) : (
+                        <div className="sm:col-span-1">
+                          <p className="mb-1 block text-xs text-[var(--theme-accent)]">
+                            النشر بصفتك
+                          </p>
+                          <div className="rounded-xl border border-[var(--theme-accent)]/40 bg-[var(--theme-bg)] px-3 py-2 text-sm font-semibold text-[var(--theme-accent-light)]">
+                            الأستاذ محمد المهر
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="sm:col-span-2">
                         <label
-                          htmlFor="comment-author"
-                          className="mb-1 block text-xs text-[#CFC7B7]"
+                          htmlFor="comment-text"
+                          className="mb-1 block text-xs text-[var(--theme-text-muted)]"
                         >
-                          اسم الطالب
+                          تعليقك أو سؤالك حول الدرس
                         </label>
-                        <input
-                          id="comment-author"
-                          type="text"
-                          value={authorName}
-                          onChange={(e) => setAuthorName(e.target.value)}
-                          placeholder="مثال: أحمد محمود"
-                          maxLength={80}
-                          className="w-full rounded-lg border border-[#C8A24E]/25 bg-[#061812] px-3 py-2 text-sm text-[#F4EFE6] placeholder-[#8E897C] focus:border-[#C8A24E] focus:outline-none"
-                        />
-                      </div>
-                    ) : (
-                      <div className="sm:col-span-1">
-                        <p className="mb-1 block text-xs text-[#C8A24E]">
-                          النشر بصفتك
-                        </p>
-                        <div className="rounded-lg border border-[#C8A24E]/40 bg-[#061812] px-3 py-2 text-sm font-semibold text-[#E4CA88]">
-                          الأستاذ محمد المهر
+                        <div className="flex gap-2">
+                          <input
+                            id="comment-text"
+                            type="text"
+                            value={commentText}
+                            onChange={(e) => setCommentText(e.target.value)}
+                            placeholder="اكتب تعليقك هنا..."
+                            maxLength={1000}
+                            className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3 py-2 text-sm text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 focus:border-[var(--theme-accent)] focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            disabled={submittingComment}
+                            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--theme-accent)] px-4 py-2 text-xs font-bold text-[var(--theme-accent-contrast)] whitespace-nowrap transition-opacity hover:opacity-90 disabled:opacity-50"
+                          >
+                            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>إرسال</span>
+                          </button>
                         </div>
                       </div>
-                    )}
-
-                    <div className="sm:col-span-2">
-                      <label
-                        htmlFor="comment-text"
-                        className="mb-1 block text-xs text-[#CFC7B7]"
-                      >
-                        تعليقك أو سؤالك حول الدرس
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          id="comment-text"
-                          type="text"
-                          value={commentText}
-                          onChange={(e) => setCommentText(e.target.value)}
-                          placeholder="اكتب تعليقك هنا..."
-                          maxLength={1000}
-                          className="w-full rounded-lg border border-[#C8A24E]/25 bg-[#061812] px-3 py-2 text-sm text-[#F4EFE6] placeholder-[#8E897C] focus:border-[#C8A24E] focus:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          disabled={submittingComment}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#C8A24E] px-4 py-2 text-xs font-bold text-[#061812] whitespace-nowrap shrink-0 transition-colors hover:bg-[#E4CA88] disabled:opacity-50"
-                        >
-                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>إرسال</span>
-                        </button>
-                      </div>
                     </div>
-                  </div>
 
-                  {commentError && (
-                    <p className="mt-2 text-xs text-[#F28B82]">{commentError}</p>
-                  )}
-                </form>
+                    {commentError && (
+                      <p className="mt-2 text-xs text-[var(--theme-danger)]">
+                        {commentError}
+                      </p>
+                    )}
+                  </form>
+                )}
 
                 {/* Comments List */}
                 <div className="mt-5 space-y-3">
                   {commentsLoading ? (
-                    <p className="text-xs text-[#B9B2A4]">
+                    <p className="text-xs text-[var(--theme-text-muted)]">
                       جارٍ تحميل التعليقات...
                     </p>
                   ) : comments.length === 0 ? (
-                    <p className="rounded-lg border border-[#C8A24E]/15 bg-[#092119] p-4 text-center text-xs text-[#B9B2A4]">
+                    <p className="rounded-xl border border-[var(--theme-accent)]/15 bg-[var(--theme-surface)] p-4 text-center text-xs text-[var(--theme-text-muted)]">
                       لا توجد تعليقات على هذا الدرس بعد. كن أول من يشارك سؤاله
                       أو تعليقه.
                     </p>
                   ) : (
-                    comments.map((comment) => (
-                      <div
-                        key={comment.id}
-                        className={`rounded-xl border p-4 ${
-                          comment.isTeacher
-                            ? 'border-[#C8A24E]/50 bg-[#103629]'
-                            : 'border-[#C8A24E]/15 bg-[#0B261D]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span
-                              className={`font-bold ${
-                                comment.isTeacher
-                                  ? 'text-[#E4CA88]'
-                                  : 'text-[#F4EFE6]'
-                              }`}
-                            >
-                              {comment.authorName}
-                            </span>
-                            {comment.isTeacher && (
-                              <>
-                                <span aria-hidden="true" className="text-[#C8A24E]">
-                                  ·
-                                </span>
-                                <span className="font-semibold text-[#C8A24E]">
-                                  رد الأستاذ
-                                </span>
-                              </>
+                    comments.map((comment) => {
+                      const canDelete =
+                        isFirebaseAdmin ||
+                        (googleUser && comment.authorUid === googleUser.uid);
+                      return (
+                        <div
+                          key={comment.id}
+                          className={`rounded-xl border p-4 ${
+                            comment.isTeacher
+                              ? 'border-[var(--theme-accent)]/50 bg-[var(--theme-card)]'
+                              : 'border-[var(--theme-accent)]/20 bg-[var(--theme-surface)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span
+                                className={`font-bold ${
+                                  comment.isTeacher
+                                    ? 'text-[var(--theme-accent-light)]'
+                                    : 'text-[var(--theme-text)]'
+                                }`}
+                              >
+                                {comment.authorName}
+                              </span>
+                              {comment.isTeacher && (
+                                <>
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-[var(--theme-accent)]"
+                                  >
+                                    ·
+                                  </span>
+                                  <span className="font-semibold text-[var(--theme-accent)]">
+                                    رد الأستاذ
+                                  </span>
+                                </>
+                              )}
+                              <span
+                                aria-hidden="true"
+                                className="text-[var(--theme-text-muted)]"
+                              >
+                                ·
+                              </span>
+                              <span className="text-[var(--theme-text-muted)] tabular-nums">
+                                {formatArabicDate(comment.createdAt)}
+                              </span>
+                            </div>
+
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteComment(comment.id)}
+                                aria-label="حذف التعليق"
+                                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-[var(--theme-danger)] hover:bg-black/20"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>حذف</span>
+                              </button>
                             )}
-                            <span aria-hidden="true" className="text-[#8E897C]">
-                              ·
-                            </span>
-                            <span className="text-[#B9B2A4] tabular-nums">
-                              {formatArabicDate(comment.createdAt)}
-                            </span>
                           </div>
 
-                          {teacherToken && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteComment(comment.id)}
-                              aria-label="حذف التعليق"
-                              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-[#F28B82] hover:bg-black/20"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>حذف</span>
-                            </button>
-                          )}
+                          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--theme-text)]">
+                            {comment.content}
+                          </p>
                         </div>
-
-                        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#E5DEC9]">
-                          {comment.content}
-                        </p>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

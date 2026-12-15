@@ -1,4 +1,4 @@
-import {Copy, Check, Lock, Search, Send} from 'lucide-react';
+import {Check, Copy, Lock, Search, Send} from 'lucide-react';
 import {type FormEvent, useCallback, useEffect, useState} from 'react';
 import {AZHAR_GRADES, type AzharGradeId, type StudentInquiry} from '../types';
 
@@ -159,18 +159,21 @@ export default function AskTeacherSection() {
   return (
     <section
       id="ask-teacher"
-      className="border-b border-[#C8A24E]/15 py-16 sm:py-20"
+      className="border-b border-[var(--theme-accent)]/15 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8A24E]">
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>استفسارات سرية خاصة بكل طالب</span>
-          </p>
-          <h2 className="font-amiri mt-2 text-3xl font-bold text-[#F4EFE6] sm:text-4xl">
+          <div className="flex items-center gap-3">
+            <span className="h-px w-8 bg-[var(--theme-accent)]" />
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--theme-accent)]">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>استفسارات سرية خاصة بكل طالب</span>
+            </p>
+          </div>
+          <h2 className="font-amiri mt-2.5 text-3xl font-bold text-[var(--theme-text)] sm:text-4xl">
             اسأل المستر محمد المهر
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#CFC7B7]">
+          <p className="mt-2 text-sm leading-relaxed text-[var(--theme-text-muted)]">
             أرسل سؤالك أو استفسارك المنهجي بسرية تامة؛ لا يظهر سؤالك ولا رد
             الأستاذ عليه لأي طالب آخر، وتصل جميع الأسئلة للأستاذ محمد المهر
             مباشرةً في لوحة التحكم للرد عليها.
@@ -181,12 +184,12 @@ export default function AskTeacherSection() {
           {/* Submit Inquiry Form */}
           <form
             onSubmit={handleSubmit}
-            className="rounded-xl border border-[#C8A24E]/25 bg-[#0B261D] p-6 sm:p-7 lg:col-span-5"
+            className="rounded-2xl border border-[var(--theme-accent)]/30 bg-[var(--theme-surface)] p-6 sm:p-7 lg:col-span-5"
           >
-            <h3 className="font-amiri text-2xl font-bold text-[#F4EFE6]">
+            <h3 className="font-amiri text-2xl font-bold text-[var(--theme-text)]">
               إرسال استفسار جديد
             </h3>
-            <p className="mt-1 text-xs text-[#B9B2A4]">
+            <p className="mt-1 text-xs text-[var(--theme-text-muted)]">
               يُحفظ سؤالك في متصفحك مع كود متابعة سري خاص بك.
             </p>
 
@@ -194,7 +197,7 @@ export default function AskTeacherSection() {
               <div>
                 <label
                   htmlFor="inq-name"
-                  className="mb-1.5 block text-xs font-medium text-[#D7D0C3]"
+                  className="mb-1.5 block text-xs font-medium text-[var(--theme-text-muted)]"
                 >
                   اسم الطالب
                 </label>
@@ -205,14 +208,14 @@ export default function AskTeacherSection() {
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="اكتب اسمك الثلاثي"
                   maxLength={80}
-                  className="w-full rounded-lg border border-[#C8A24E]/25 bg-[#061812] px-3.5 py-2.5 text-sm text-[#F4EFE6] placeholder-[#8E897C] focus:border-[#C8A24E] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2.5 text-sm text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 focus:border-[var(--theme-accent)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="inq-grade"
-                  className="mb-1.5 block text-xs font-medium text-[#D7D0C3]"
+                  className="mb-1.5 block text-xs font-medium text-[var(--theme-text-muted)]"
                 >
                   الصف الأزهري
                 </label>
@@ -220,7 +223,7 @@ export default function AskTeacherSection() {
                   id="inq-grade"
                   value={gradeId}
                   onChange={(e) => setGradeId(e.target.value as AzharGradeId)}
-                  className="w-full rounded-lg border border-[#C8A24E]/25 bg-[#061812] px-3.5 py-2.5 text-sm text-[#F4EFE6] focus:border-[#C8A24E] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2.5 text-sm text-[var(--theme-text)] focus:border-[var(--theme-accent)] focus:outline-none"
                 >
                   {AZHAR_GRADES.map((g) => (
                     <option key={g.id} value={g.id}>
@@ -233,7 +236,7 @@ export default function AskTeacherSection() {
               <div>
                 <label
                   htmlFor="inq-question"
-                  className="mb-1.5 block text-xs font-medium text-[#D7D0C3]"
+                  className="mb-1.5 block text-xs font-medium text-[var(--theme-text-muted)]"
                 >
                   نص السؤال أو الاستفسار
                 </label>
@@ -244,30 +247,30 @@ export default function AskTeacherSection() {
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder="اكتب سؤالك في النحو أو الصرف أو البلاغة أو أي فرع أزهري..."
                   maxLength={2000}
-                  className="w-full rounded-lg border border-[#C8A24E]/25 bg-[#061812] px-3.5 py-2.5 text-sm text-[#F4EFE6] placeholder-[#8E897C] focus:border-[#C8A24E] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2.5 text-sm text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 focus:border-[var(--theme-accent)] focus:outline-none"
                 />
               </div>
 
               {formError && (
-                <p className="text-xs text-[#F28B82]">{formError}</p>
+                <p className="text-xs text-[var(--theme-danger)]">{formError}</p>
               )}
 
               {successCode && (
-                <div className="rounded-lg border border-[#C8A24E]/45 bg-[#103629] p-3.5 text-xs text-[#E5DEC9]">
-                  <p className="font-semibold text-[#E4CA88]">
+                <div className="rounded-xl border border-[var(--theme-accent)]/45 bg-[var(--theme-card)] p-3.5 text-xs text-[var(--theme-text)]">
+                  <p className="font-semibold text-[var(--theme-accent-light)]">
                     تم إرسال استفسارك بسرية تامة للأستاذ محمد المهر.
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span>
                       كود المتابعة السري:{' '}
-                      <strong className="font-mono text-[#F4EFE6]" dir="ltr">
+                      <strong className="font-mono text-[var(--theme-text)]" dir="ltr">
                         {successCode}
                       </strong>
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyCode}
-                      className="inline-flex items-center gap-1 rounded border border-[#C8A24E]/35 px-2 py-1 text-[11px] text-[#E4CA88] hover:bg-[#061812]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--theme-accent)]/40 px-2 py-1 text-[11px] text-[var(--theme-accent-light)] hover:bg-[var(--theme-bg)]"
                     >
                       {copiedCode ? (
                         <Check className="h-3 w-3" />
@@ -283,7 +286,7 @@ export default function AskTeacherSection() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#C8A24E] px-5 py-2.5 text-sm font-bold text-[#061812] transition-colors hover:bg-[#E4CA88] disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2.5 text-sm font-bold text-[var(--theme-accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 <span>{submitting ? 'جارٍ الإرسال...' : 'إرسال الاستفسار السري'}</span>
@@ -292,13 +295,13 @@ export default function AskTeacherSection() {
           </form>
 
           {/* Private Inquiries & Replies */}
-          <div className="rounded-xl border border-[#C8A24E]/20 bg-[#092119] p-6 sm:p-7 lg:col-span-7">
-            <div className="flex flex-col gap-4 border-b border-[#C8A24E]/15 pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-bg-secondary)] p-6 sm:p-7 lg:col-span-7">
+            <div className="flex flex-col gap-4 border-b border-[var(--theme-accent)]/15 pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-amiri text-2xl font-bold text-[#F4EFE6]">
+                <h3 className="font-amiri text-2xl font-bold text-[var(--theme-text)]">
                   استفساراتي الخاصة ورد الأستاذ
                 </h3>
-                <p className="mt-1 text-xs text-[#B9B2A4]">
+                <p className="mt-1 text-xs text-[var(--theme-text-muted)]">
                   تظهر هنا استفساراتك أنت فقط دون غيرك.
                 </p>
               </div>
@@ -310,12 +313,12 @@ export default function AskTeacherSection() {
                   onChange={(e) => setTrackingLookup(e.target.value)}
                   placeholder="كود المتابعة (إن كنت من جهاز آخر)"
                   dir="ltr"
-                  className="w-44 rounded-lg border border-[#C8A24E]/25 bg-[#061812] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#8E897C] focus:border-[#C8A24E] focus:outline-none sm:w-52"
+                  className="w-44 rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3 py-2 text-xs text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 focus:border-[var(--theme-accent)] focus:outline-none sm:w-52"
                 />
                 <button
                   type="submit"
                   aria-label="بحث بكود المتابعة"
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#C8A24E]/40 bg-[#0B261D] px-3 py-1.5 text-xs font-semibold text-[#E4CA88] hover:bg-[#103629]"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--theme-accent)]/45 bg-[var(--theme-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-accent-light)] hover:bg-[var(--theme-card)]"
                 >
                   <Search className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>عرض</span>
@@ -324,20 +327,20 @@ export default function AskTeacherSection() {
             </div>
 
             {lookupError && (
-              <p className="mt-3 text-xs text-[#F28B82]">{lookupError}</p>
+              <p className="mt-3 text-xs text-[var(--theme-danger)]">{lookupError}</p>
             )}
 
             <div className="mt-5 space-y-4">
               {loadingInquiries ? (
-                <p className="py-8 text-center text-sm text-[#B9B2A4]">
+                <p className="py-8 text-center text-sm text-[var(--theme-text-muted)]">
                   جارٍ تحميل استفساراتك...
                 </p>
               ) : myInquiries.length === 0 ? (
-                <div className="rounded-xl border border-[#C8A24E]/15 bg-[#0B261D]/60 p-8 text-center">
-                  <p className="text-sm text-[#CFC7B7]">
+                <div className="rounded-xl border border-[var(--theme-accent)]/15 bg-[var(--theme-surface)]/75 p-8 text-center">
+                  <p className="text-sm text-[var(--theme-text)]">
                     لم ترسل أي استفسارات من هذا المتصفح بعد.
                   </p>
-                  <p className="mt-1 text-xs text-[#B9B2A4]">
+                  <p className="mt-1 text-xs text-[var(--theme-text-muted)]">
                     يمكنك إرسال سؤالك الآن أو إدخال كود المتابعة السري أعلاه
                     لمراجعة رد الأستاذ.
                   </p>
@@ -346,11 +349,11 @@ export default function AskTeacherSection() {
                 myInquiries.map((inq) => (
                   <article
                     key={inq.id}
-                    className="rounded-xl border border-[#C8A24E]/20 bg-[#0B261D] p-5"
+                    className="rounded-xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-5"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#B9B2A4]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--theme-text-muted)]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#E4CA88]">
+                        <span className="font-semibold text-[var(--theme-accent-light)]">
                           {inq.studentName}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -361,34 +364,37 @@ export default function AskTeacherSection() {
                         </span>
                       </div>
 
-                      <span className="font-mono text-[11px] text-[#C8A24E]" dir="ltr">
+                      <span
+                        className="font-mono text-[11px] text-[var(--theme-accent)]"
+                        dir="ltr"
+                      >
                         {inq.trackingCode}
                       </span>
                     </div>
 
-                    <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#F4EFE6]">
+                    <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[var(--theme-text)]">
                       {inq.question}
                     </p>
 
-                    <div className="mt-4 border-t border-[#C8A24E]/15 pt-3.5">
+                    <div className="mt-4 border-t border-[var(--theme-accent)]/15 pt-3.5">
                       {inq.teacherReply ? (
-                        <div className="rounded-lg border border-[#C8A24E]/35 bg-[#103629] p-3.5">
-                          <div className="flex items-center justify-between text-xs text-[#E4CA88]">
+                        <div className="rounded-xl border border-[var(--theme-accent)]/40 bg-[var(--theme-card)] p-3.5">
+                          <div className="flex items-center justify-between text-xs text-[var(--theme-accent-light)]">
                             <span className="font-bold">
                               رد الأستاذ محمد المهر
                             </span>
                             {inq.repliedAt && (
-                              <span className="text-[#CFC7B7] tabular-nums">
+                              <span className="text-[var(--theme-text-muted)] tabular-nums">
                                 {formatArabicDate(inq.repliedAt)}
                               </span>
                             )}
                           </div>
-                          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#F4EFE6]">
+                          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--theme-text)]">
                             {inq.teacherReply}
                           </p>
                         </div>
                       ) : (
-                        <p className="text-xs font-medium text-[#C8A24E]">
+                        <p className="text-xs font-medium text-[var(--theme-accent)]">
                           الحالة: بانتظار رد الأستاذ محمد المهر
                         </p>
                       )}

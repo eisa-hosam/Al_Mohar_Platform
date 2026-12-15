@@ -1,0 +1,524 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized teacher administrator account record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in student or teacher profile and personalized platform theme colors.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "preferredTheme": {
+          "type": "object",
+          "description": "Student's custom platform color theme."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "PlatformThemeSetting": {
+      "title": "PlatformThemeSetting",
+      "description": "Global default platform colors configured by the teacher.",
+      "type": "object",
+      "properties": {
+        "presetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "bg": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "bgSecondary": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "card": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accentLight": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "textMuted": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "presetId",
+        "bg",
+        "bgSecondary",
+        "surface",
+        "card",
+        "accent",
+        "accentLight",
+        "text",
+        "textMuted",
+        "updatedAt"
+      ]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Azhar lesson video metadata and optional post-lesson quiz authored by the teacher.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "gradeId": {
+          "type": "string",
+          "enum": ["prep-1", "prep-2", "prep-3", "sec-1", "sec-2", "sec-3"]
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "streamUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "fileSize": {
+          "type": "number"
+        },
+        "originalName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "quizQuestion": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "quizOptions": {
+          "type": "array"
+        },
+        "quizCorrectIndex": {
+          "type": "number"
+        },
+        "quizQuestions": {
+          "type": "array",
+          "description": "Up to 3 post-lesson multiple-choice quiz questions."
+        },
+        "commentsCount": {
+          "type": "number"
+        },
+        "teacherUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "gradeId",
+        "branch",
+        "description",
+        "streamUrl",
+        "mimeType",
+        "fileSize",
+        "originalName",
+        "quizQuestion",
+        "quizOptions",
+        "quizCorrectIndex",
+        "commentsCount",
+        "teacherUid",
+        "createdAt"
+      ]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Student or teacher comment on a specific lesson video.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "isTeacher": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "videoId",
+        "authorUid",
+        "authorName",
+        "content",
+        "isTeacher",
+        "createdAt"
+      ]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Certificate of appreciation earned by a student for answering a lesson question correctly.",
+      "type": "object",
+      "properties": {
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videoTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "gradeId": {
+          "type": "string",
+          "enum": ["prep-1", "prep-2", "prep-3", "sec-1", "sec-2", "sec-3"]
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "certificateCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentUid",
+        "studentName",
+        "videoId",
+        "videoTitle",
+        "gradeId",
+        "branch",
+        "certificateCode",
+        "issuedAt"
+      ]
+    },
+    "PlatformReview": {
+      "title": "PlatformReview",
+      "description": "Student 5-star platform review.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "gradeId": {
+          "type": "string",
+          "enum": ["prep-1", "prep-2", "prep-3", "sec-1", "sec-2", "sec-3"]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "isVisible": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "studentName",
+        "gradeId",
+        "rating",
+        "comment",
+        "isVisible",
+        "createdAt"
+      ]
+    },
+    "QuizSubmission": {
+      "title": "QuizSubmission",
+      "description": "Student attempt and score on a video's 3-question post-lesson quiz.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videoTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "gradeId": {
+          "type": "string",
+          "enum": ["prep-1", "prep-2", "prep-3", "sec-1", "sec-2", "sec-3"]
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "score": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "allCorrect": {
+          "type": "boolean"
+        },
+        "selectedAnswers": {
+          "type": "array"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "videoId",
+        "videoTitle",
+        "gradeId",
+        "branch",
+        "studentUid",
+        "studentName",
+        "studentEmail",
+        "score",
+        "totalQuestions",
+        "allCorrect",
+        "selectedAnswers",
+        "submittedAt"
+      ]
+    },
+    "AdminVault": {
+      "title": "AdminVault",
+      "description": "Super-admin recovery vault strictly readable and writable only by the verified designer.",
+      "type": "object",
+      "properties": {
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "recoveryPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["teacherName", "recoveryPassword", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Authorized teacher administrator UIDs."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Signed-in student profiles and personal color theme preferences."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/PlatformThemeSetting"
+      },
+      "description": "Global platform configuration documents such as theme."
+    },
+    "/videos/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/Video"
+      },
+      "description": "Persistent lesson video records and post-lesson quiz questions."
+    },
+    "/videos/{videoId}/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/VideoComment"
+      },
+      "description": "Interactive comments linked to each lesson video."
+    },
+    "/certificates/{certificateId}": {
+      "schema": {
+        "$ref": "#/entities/Certificate"
+      },
+      "description": "Earned certificates of appreciation for students."
+    },
+    "/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/PlatformReview"
+      },
+      "description": "Public student 5-star platform reviews."
+    },
+    "/quizSubmissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/QuizSubmission"
+      },
+      "description": "Student quiz attempts and scores showing who answered all questions correctly."
+    },
+    "/adminVault/{docId}": {
+      "schema": {
+        "$ref": "#/entities/AdminVault"
+      },
+      "description": "Designer-only credential recovery vault."
+    }
+  }
+}

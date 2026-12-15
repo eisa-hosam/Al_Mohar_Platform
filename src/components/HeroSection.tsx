@@ -1,25 +1,77 @@
 import {ArrowDownLeft, BookOpen, ExternalLink} from 'lucide-react';
 import {useState} from 'react';
+import azharHeroBackdrop from '../assets/images/azhar_hero_backdrop_1797332845618.jpg';
 
 interface HeroSectionProps {
   facebookUrl: string;
 }
 
+const PLATFORM_PILLARS = [
+  {
+    num: '٠١',
+    title: 'أزهرية خالصة',
+    desc: 'مخصّصة لطلاب المعاهد الأزهرية فقط وليست لمدارس التعليم العام.',
+  },
+  {
+    num: '٠٢',
+    title: 'الصفوف الستة كاملة',
+    desc: 'تغطية منظمة للمرحلتين الإعدادية والثانوية الأزهرية.',
+  },
+  {
+    num: '٠٣',
+    title: 'تواصل سري مع الأستاذ',
+    desc: 'استفسارات خاصة يرى كل طالب أسئلته ورد الأستاذ عليها فقط.',
+  },
+  {
+    num: '٠٤',
+    title: 'متاحة للجميع بلا رسوم',
+    desc: 'بدون اشتراكات أو أسعار، لوجه الله تعالى وخدمة طلاب العلم.',
+  },
+];
+
 export default function HeroSection({facebookUrl}: HeroSectionProps) {
-  const [imgError, setImgError] = useState(false);
+  const [portraitError, setPortraitError] = useState(false);
+  const [courtyardError, setCourtyardError] = useState(false);
 
   return (
     <section
       id="hero"
-      className="relative overflow-hidden border-b border-[#C8A24E]/15 py-14 sm:py-20"
+      className="relative overflow-hidden border-b border-[var(--theme-accent)]/20 py-12 sm:py-16 lg:py-20"
     >
-      {/* Subtle Azhari geometric ornament */}
+      {/* Clear Al-Azhar architectural backdrop blending smoothly into theme background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <img
+          src={azharHeroBackdrop}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover object-center opacity-[0.78] contrast-[1.12] saturate-[1.1]"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, color-mix(in srgb, var(--theme-bg) 16%, transparent) 0%, transparent 32%, transparent 74%, var(--theme-bg) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(270deg, color-mix(in srgb, var(--theme-bg) 84%, transparent) 0%, color-mix(in srgb, var(--theme-bg) 56%, transparent) 38%, transparent 70%)',
+          }}
+        />
+      </div>
+
+      {/* Azhari ornamental geometry */}
       <svg
         aria-hidden="true"
         viewBox="0 0 600 600"
-        className="pointer-events-none absolute -top-28 -left-28 h-[420px] w-[420px] text-[#C8A24E]/[0.05]"
+        className="pointer-events-none absolute -top-28 -left-28 h-[460px] w-[460px] text-[var(--theme-accent)]/[0.18]"
       >
-        <g fill="none" stroke="currentColor" strokeWidth="1.2">
+        <g fill="none" stroke="currentColor" strokeWidth="1.4">
           <polygon points="300,30 570,300 300,570 30,300" />
           <polygon points="300,80 520,300 300,520 80,300" />
           <rect x="110" y="110" width="380" height="380" />
@@ -30,23 +82,43 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
             height="380"
             transform="rotate(45 300 300)"
           />
-          <circle cx="300" cy="300" r="140" />
+          <circle cx="300" cy="300" r="145" />
         </g>
       </svg>
 
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid items-stretch gap-10 lg:grid-cols-12">
-          {/* Primary Editorial Statement */}
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Editorial Column */}
           <div className="flex flex-col justify-center lg:col-span-7">
-            <p className="mb-4 text-sm font-semibold tracking-wide text-[#C8A24E]">
-              مخصّصة لطلاب الأزهر الشريف فقط · المرحلتان الإعدادية والثانوية الأزهرية
-            </p>
+            <div className="mb-5 flex flex-wrap items-center gap-4">
+              <div className="inline-flex items-center rounded-xl border border-[var(--theme-accent)]/35 bg-[var(--theme-surface)] px-3.5 py-2 shadow-sm">
+                <img
+                  src="/assets/almohr-logo.png"
+                  alt="شعار منصة المهر"
+                  className="h-11 w-auto object-contain sm:h-12"
+                />
+              </div>
+              <p className="text-xs font-semibold leading-relaxed text-[var(--theme-accent-light)] sm:text-sm">
+                مخصّصة لطلاب الأزهر الشريف فقط
+                <br />
+                المرحلتان الإعدادية والثانوية الأزهرية
+              </p>
+            </div>
 
-            <h1 className="font-amiri text-[clamp(2.25rem,4.4vw,3.75rem)] leading-[1.2] font-bold text-[#F4EFE6] [text-wrap:balance]">
-              منصة المهر التعليمية للأستاذ محمد المهر
+            <div className="mb-4 flex items-center gap-3">
+              <span className="h-px w-8 bg-[var(--theme-accent)]" />
+              <p className="font-amiri text-base font-bold text-[var(--theme-accent-light)] sm:text-xl">
+                الثقة في الله الواحد · المهر رقم واحد
+              </p>
+              <span className="h-px w-8 bg-[var(--theme-accent)]/50" />
+            </div>
+
+            <h1 className="font-amiri text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.18] font-bold text-[var(--theme-text)] [text-wrap:balance]">
+              منصة المهر التعليمية للأستاذ{' '}
+              <span className="text-[var(--theme-accent-light)]">محمد المهر</span>
             </h1>
 
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#D7D0C3] sm:text-lg">
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[var(--theme-text-muted)] sm:text-lg">
               منصة أزهرية متكاملة لشرح مناهج اللغة العربية والعلوم الأزهرية لطلاب
               الصفوف الستة بالأزهر الشريف فقط — الأول والثاني والثالث الإعدادي
               الأزهري، والأول والثاني والثالث الثانوي الأزهري — بأسلوب رصين يجمع بين
@@ -56,7 +128,7 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <a
                 href="#grades"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#C8A24E] px-6 py-2.5 text-sm font-bold text-[#061812] whitespace-nowrap shrink-0 transition-colors hover:bg-[#E4CA88] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E4CA88]"
+                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[var(--theme-cta)] px-6 py-2.5 text-sm font-bold text-[var(--theme-cta-contrast)] whitespace-nowrap shadow-sm transition-colors hover:bg-[var(--theme-cta-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-cta)]"
               >
                 <span>استعرض الصفوف الأزهرية</span>
                 <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
@@ -66,7 +138,7 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
                 href={facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C8A24E]/35 bg-[#0B261D] px-5 py-2.5 text-sm font-semibold text-[#E4CA88] whitespace-nowrap shrink-0 transition-colors hover:border-[#C8A24E] hover:bg-[#103629]"
+                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl border border-[var(--theme-accent)]/45 bg-[var(--theme-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--theme-accent-light)] whitespace-nowrap transition-colors hover:border-[var(--theme-accent)] hover:bg-[var(--theme-card)]"
               >
                 <span>الصفحة الرسمية على فيسبوك</span>
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -74,102 +146,109 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
             </div>
           </div>
 
-          {/* Authoritative Teacher Card with crisp native-resolution portrait */}
+          {/* Redesigned Authoritative Azhari Teacher Card (matching attached mockup) */}
           <div className="lg:col-span-5">
-            <div className="flex h-full flex-col justify-between rounded-xl border border-[#C8A24E]/30 bg-[#0B261D]/90 p-7 sm:p-8">
-              <div>
-                <div className="flex items-center gap-5">
-                  {/* Native 99x100 framed medallion so image renders crisp without pixelation */}
-                  <div className="relative shrink-0 rounded-xl border-2 border-[#C8A24E] bg-[#061812] p-1">
-                    {!imgError ? (
-                      <img
-                        src="/assets/aistudio/______f0b1ca5f.jpg"
-                        alt="الأستاذ محمد المهر — معلم طلاب الأزهر الشريف"
-                        width={99}
-                        height={100}
-                        onError={() => setImgError(true)}
-                        referrerPolicy="no-referrer"
-                        className="h-[100px] w-[99px] rounded-lg object-cover object-top"
-                      />
-                    ) : (
-                      <div className="flex h-[100px] w-[99px] items-center justify-center rounded-lg bg-[#0F3025] text-[#C8A24E]">
-                        <BookOpen className="h-8 w-8" aria-hidden="true" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#C8A24E]">
-                      إشراف وشرح الأستاذ
-                    </p>
-                    <h2 className="font-amiri mt-1 text-2xl font-bold text-[#F4EFE6]">
-                      محمد المهر
-                    </h2>
-                    <p className="mt-1 text-sm text-[#CFC7B7]">
-                      مناهج الأزهر الشريف · الإعدادية والثانوية
-                    </p>
-                  </div>
-                </div>
-
-                <div className="my-6 h-px bg-[#C8A24E]/20" />
-
-                <p className="text-sm leading-relaxed text-[#D7D0C3]">
-                  «رسالتنا خدمة طالب الأزهر الشريف وحده، وتقريب علوم العربية
-                  ومناهج المعاهد الأزهرية بشرح منضبط يغنيك عن التشتت ويرسّخ
-                  الفهم الصحيح.»
-                </p>
+            <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-[var(--theme-accent)]/45 bg-[var(--theme-surface)] shadow-2xl">
+              {/* Top Azhar Courtyard Banner fading smoothly into card surface */}
+              <div className="relative h-44 w-full overflow-hidden bg-[var(--theme-bg)] sm:h-48">
+                {!courtyardError ? (
+                  <img
+                    src="/assets/azhar-courtyard.png"
+                    alt="رواق الأزهر الشريف"
+                    onError={() => setCourtyardError(true)}
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : (
+                  <div className="h-full w-full bg-gradient-to-b from-[var(--theme-card)] to-[var(--theme-surface)]" />
+                )}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, transparent 35%, color-mix(in srgb, var(--theme-surface) 75%, transparent) 82%, var(--theme-surface) 100%)',
+                  }}
+                />
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#C8A24E]/15 pt-4 text-xs text-[#CFC7B7]">
-                <span>الأزهر الشريف فقط · بدون اشتراكات</span>
-                <a
-                  href={facebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#E4CA88] hover:underline"
-                >
-                  <span>تابعنا على فيسبوك</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+              {/* Overlapping Circular Teacher Portrait */}
+              <div className="relative z-10 -mt-14 flex justify-center px-6">
+                <div className="h-[104px] w-[104px] overflow-hidden rounded-full border-2 border-[var(--theme-accent)] bg-[var(--theme-bg)] p-0.5 shadow-lg">
+                  {!portraitError ? (
+                    <img
+                      src="/assets/aistudio/______f0b1ca5f.jpg"
+                      alt="الأستاذ محمد المهر — معلم طلاب الأزهر الشريف"
+                      width={100}
+                      height={100}
+                      onError={() => setPortraitError(true)}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full rounded-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center rounded-full bg-[var(--theme-card)] text-[var(--theme-accent)]">
+                      <BookOpen className="h-8 w-8" aria-hidden="true" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Centered Calligraphy Title & Azhari Details */}
+              <div className="px-6 pt-4 pb-7 text-center sm:px-8">
+                <h2 className="font-amiri text-[1.75rem] font-bold text-[var(--theme-accent-light)]">
+                  الأستاذ محمد المهر
+                </h2>
+                <p className="mt-1.5 text-sm font-medium text-[var(--theme-text)]">
+                  مقدّم الشروحات المنهجية لطلاب الأزهر الشريف
+                </p>
+
+                <div className="mx-auto my-5 h-px w-5/6 bg-[var(--theme-accent)]/30" />
+
+                <ul className="space-y-2.5 text-sm font-medium text-[var(--theme-accent-light)]">
+                  <li>المرحلة الإعدادية الأزهرية · الصفوف الثلاثة</li>
+                  <li>المرحلة الثانوية الأزهرية · الصفوف الثلاثة</li>
+                  <li>استفسارات طلابية سرية · تفاعل مباشر أسفل الدروس</li>
+                </ul>
+
+                <p className="font-amiri mt-4 text-base font-bold text-[var(--theme-accent)]">
+                  الثقة في الله الواحد · المهر رقم واحد
+                </p>
+
+                <div className="mt-6 border-t border-[var(--theme-accent)]/15 pt-4">
+                  <a
+                    href={facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--theme-text-muted)] transition-colors hover:text-[var(--theme-accent-light)]"
+                  >
+                    <span>الصفحة الرسمية للأستاذ على فيسبوك</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Full-Width Commitment Strip Below Hero Split */}
-        <div className="mt-10 grid grid-cols-1 gap-4 border-t border-[#C8A24E]/20 pt-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-[#C8A24E]/15 bg-[#092119] p-4">
-            <p className="font-amiri text-lg font-bold text-[#E4CA88]">
-              أزهرية خالصة
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#CFC7B7]">
-              مخصّصة لطلاب المعاهد الأزهرية فقط وليست لمدارس التعليم العام.
-            </p>
-          </div>
-          <div className="rounded-lg border border-[#C8A24E]/15 bg-[#092119] p-4">
-            <p className="font-amiri text-lg font-bold text-[#E4CA88]">
-              الصفوف الستة كاملة
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#CFC7B7]">
-              تغطية منظمة للمرحلتين الإعدادية والثانوية الأزهرية.
-            </p>
-          </div>
-          <div className="rounded-lg border border-[#C8A24E]/15 bg-[#092119] p-4">
-            <p className="font-amiri text-lg font-bold text-[#E4CA88]">
-              تواصل سري مع الأستاذ
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#CFC7B7]">
-              استفسارات خاصة يرى كل طالب أسئلته ورد الأستاذ عليها فقط.
-            </p>
-          </div>
-          <div className="rounded-lg border border-[#C8A24E]/15 bg-[#092119] p-4">
-            <p className="font-amiri text-lg font-bold text-[#E4CA88]">
-              متاحة للجميع بلا رسوم
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#CFC7B7]">
-              بدون اشتراكات أو أسعار، لوجه الله تعالى وخدمة طلاب العلم.
-            </p>
-          </div>
+        {/* Architectural Commitment Strip Below Hero */}
+        <div className="mt-12 grid grid-cols-1 gap-4 border-t border-[var(--theme-accent)]/20 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+          {PLATFORM_PILLARS.map((pillar) => (
+            <div
+              key={pillar.num}
+              className="rounded-xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)]/85 p-5 transition-colors hover:border-[var(--theme-accent)]/45"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-amiri text-lg font-bold text-[var(--theme-accent-light)]">
+                  {pillar.title}
+                </p>
+                <span className="font-amiri text-sm font-bold text-[var(--theme-accent)]/75 tabular-nums">
+                  {pillar.num}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--theme-text-muted)]">
+                {pillar.desc}
+              </p>
+            </div>
+          ))}
         </div>
       </div>
     </section>
