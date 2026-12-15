@@ -1002,6 +1002,29 @@ app.use(
   },
 );
 
+app.get(['/almohr-platform-code.docx', '/api/download-code-docx'], (_req: Request, res: Response) => {
+  const docxPath = path.resolve(__dirname, 'public', 'almohr-platform-code.docx');
+  if (!fs.existsSync(docxPath)) {
+    res.status(404).json({error: 'ملف الوورد غير موجود حالياً.'});
+    return;
+  }
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  );
+  res.download(docxPath, 'almohr-platform-code.docx');
+});
+
+app.get(['/almohr-platform.zip', '/api/download-project-zip'], (_req: Request, res: Response) => {
+  const zipPath = path.resolve(__dirname, 'public', 'almohr-platform.zip');
+  if (!fs.existsSync(zipPath)) {
+    res.status(404).json({error: 'الملف المضغوط غير موجود حالياً.'});
+    return;
+  }
+  res.setHeader('Content-Type', 'application/zip');
+  res.download(zipPath, 'almohr-platform.zip');
+});
+
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const {createServer: createViteServer} = await import('vite');
