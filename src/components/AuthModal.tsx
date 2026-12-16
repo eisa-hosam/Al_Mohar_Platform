@@ -1127,200 +1127,341 @@ export default function AuthModal({
           />
 
           {/* LEFT ZONE: Hanging Lamp + Pull Cord + Conical Beam + Cute Smiling Character */}
-          <div className="relative flex min-h-[260px] flex-col items-center justify-between border-b border-teal-400/10 px-4 pt-0 pb-5 select-none md:min-h-[430px] md:border-r md:border-b-0">
-            {/* Hanging Shade + Pull Cord */}
-            <div className="relative flex flex-col items-center">
-              {/* Wire from top border */}
-              <div
-                aria-hidden="true"
-                className="h-10 w-[2px] bg-slate-400/70"
-              />
-
-              <div className="relative flex items-start justify-center">
-                {/* Rounded Dome Lampshade */}
-                <div className="relative flex flex-col items-center">
-                  <div
-                    className="h-11 w-24 rounded-t-[32px] rounded-b-lg border transition-all duration-300"
-                    style={{
-                      borderColor: isCuteLampOn
-                        ? 'rgba(94, 234, 212, 0.55)'
-                        : 'rgba(148, 163, 184, 0.25)',
-                      background: isCuteLampOn
-                        ? 'linear-gradient(180deg, #274244 0%, #162E30 100%)'
-                        : 'linear-gradient(180deg, #253335 0%, #141E20 100%)',
-                      boxShadow: isCuteLampOn
-                        ? '0 8px 24px rgba(45, 212, 191, 0.35)'
-                        : 'none',
-                    }}
-                  />
-                  {/* Glowing Mint Bulb */}
-                  <div
-                    aria-hidden="true"
-                    className="-mt-1.5 h-3.5 w-7 rounded-b-full transition-all duration-300"
-                    style={{
-                      backgroundColor: isCuteLampOn ? '#99F6E4' : '#334155',
-                      boxShadow: isCuteLampOn
-                        ? '0 0 20px 6px rgba(45, 212, 191, 0.75)'
-                        : 'none',
-                    }}
-                  />
-                  {/* Conical Mint Beam down onto Cute Mascot */}
-                  <div
-                    aria-hidden="true"
-                    className={`pointer-events-none -mt-1 h-44 w-48 transition-all duration-500 ${
-                      isCuteLampOn
-                        ? 'opacity-100 scale-y-100'
-                        : 'opacity-20 scale-y-75'
-                    }`}
-                    style={{
-                      clipPath: 'polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%)',
-                      background: isCuteLampOn
-                        ? 'linear-gradient(180deg, rgba(94, 234, 212, 0.42) 0%, rgba(45, 212, 191, 0.08) 70%, rgba(45, 212, 191, 0) 100%)'
-                        : 'linear-gradient(180deg, rgba(94, 234, 212, 0.14) 0%, rgba(45, 212, 191, 0) 100%)',
-                    }}
-                  />
-                </div>
-
-                {/* Pull Cord hanging on side of the lampshade */}
-                <div className="absolute top-10 -left-7 flex flex-col items-center">
-                  <button
-                    type="button"
-                    onPointerDown={handleCordPointerDown}
-                    onPointerMove={handleCordPointerMove}
-                    onPointerUp={handleCordPointerEnd}
-                    onPointerCancel={handleCordPointerEnd}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleCordPullAction();
-                      }
-                    }}
-                    aria-label={
-                      isCuteLampOn
-                        ? 'اسحب الحبل لإطفاء المصباح'
-                        : 'اسحب الحبل لإضاءة المصباح وفتح تسجيل الدخول'
+          <div className="relative flex min-h-[290px] flex-col items-center justify-between border-b border-teal-400/10 px-4 pt-0 pb-5 select-none md:min-h-[430px] md:border-r md:border-b-0">
+            <div className="relative flex w-full max-w-[230px] flex-col items-center">
+              {/* Interactive Pull Cord hanging beside the cone lampshade */}
+              <div className="absolute top-11 left-3 z-20 flex flex-col items-center sm:left-4">
+                <button
+                  type="button"
+                  onPointerDown={handleCordPointerDown}
+                  onPointerMove={handleCordPointerMove}
+                  onPointerUp={handleCordPointerEnd}
+                  onPointerCancel={handleCordPointerEnd}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCordPullAction();
                     }
-                    className="group relative flex min-w-[44px] cursor-grab flex-col items-center touch-none focus-visible:outline-none active:cursor-grabbing"
-                  >
+                  }}
+                  aria-label={
+                    isCuteLampOn
+                      ? 'اسحب الحبل لإطفاء المصباح'
+                      : 'اسحب الحبل لإضاءة المصباح وفتح تسجيل الدخول'
+                  }
+                  className="group relative flex min-w-[44px] cursor-grab flex-col items-center touch-none focus-visible:outline-none active:cursor-grabbing"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="block w-[2px] rounded-full transition-[height] duration-150 ease-out"
+                    style={{
+                      height: `${cuteCordHeight}px`,
+                      background: isCuteLampOn
+                        ? 'linear-gradient(180deg, #94A3B8 0%, #5EEAD4 100%)'
+                        : 'linear-gradient(180deg, #475569 0%, #94A3B8 100%)',
+                    }}
+                  />
+                  <span className="-mt-2 flex h-11 w-11 items-center justify-center">
                     <span
-                      aria-hidden="true"
-                      className="block w-[2px] rounded-full transition-[height] duration-150 ease-out"
+                      className="flex h-4 w-4 items-center justify-center rounded-full border transition-transform duration-150 group-hover:scale-125"
                       style={{
-                        height: `${cuteCordHeight}px`,
-                        background: isCuteLampOn
-                          ? 'linear-gradient(180deg, #94A3B8 0%, #5EEAD4 100%)'
-                          : 'linear-gradient(180deg, #475569 0%, #94A3B8 100%)',
+                        borderColor: isCuteLampOn ? '#FFFFFF' : '#94A3B8',
+                        backgroundColor: isCuteLampOn ? '#5EEAD4' : '#475569',
+                        boxShadow: isCuteLampOn
+                          ? '0 0 12px 3px rgba(94, 234, 212, 0.7)'
+                          : 'none',
+                        transform: isDraggingCord ? 'scale(0.9)' : 'scale(1)',
                       }}
                     />
-                    <span className="-mt-2 flex h-11 w-11 items-center justify-center">
-                      <span
-                        className="flex h-4 w-4 items-center justify-center rounded-full border transition-transform duration-150 group-hover:scale-125"
-                        style={{
-                          borderColor: isCuteLampOn ? '#FFFFFF' : '#94A3B8',
-                          backgroundColor: isCuteLampOn ? '#5EEAD4' : '#475569',
-                          boxShadow: isCuteLampOn
-                            ? '0 0 12px 3px rgba(94, 234, 212, 0.7)'
-                            : 'none',
-                          transform: isDraggingCord ? 'scale(0.9)' : 'scale(1)',
-                        }}
-                      />
-                    </span>
-                  </button>
-                </div>
+                  </span>
+                </button>
               </div>
-            </div>
 
-            {/* Cute Smiling Mint-Teal Orb Mascot at bottom of light beam */}
-            <div className="relative -mt-20 flex flex-col items-center gap-3">
+              {/* Exact Conical Hanging Lamp + Volumetric Mint Beam + Cute Robot Orb Mascot */}
               <button
                 type="button"
                 onClick={handleCordPullAction}
                 aria-label={
                   isCuteLampOn ? 'إطفاء الإضاءة' : 'تشغيل الإضاءة وفتح النموذج'
                 }
-                className="group relative flex h-16 w-16 items-center justify-center rounded-full transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
-                style={{
-                  background: isCuteLampOn
-                    ? 'radial-gradient(circle at 35% 30%, #99F6E4 0%, #2DD4BF 55%, #0F766E 100%)'
-                    : 'radial-gradient(circle at 35% 30%, #33585A 0%, #1B3436 65%, #0F1F21 100%)',
-                  boxShadow: isCuteLampOn
-                    ? '0 0 32px 6px rgba(45, 212, 191, 0.6)'
-                    : '0 6px 18px rgba(0, 0, 0, 0.5)',
-                }}
+                className="group relative w-[210px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
               >
-                {/* Cute SVG Face (Eyes + Smile) */}
                 <svg
-                  viewBox="0 0 64 64"
-                  className="h-12 w-12"
+                  viewBox="0 0 220 295"
+                  className="h-auto w-full overflow-visible"
                   aria-hidden="true"
                 >
-                  {/* Eyes */}
-                  <circle
-                    cx="23"
-                    cy="27"
-                    r={isCuteLampOn ? 4 : 3.2}
-                    fill="#042F2E"
+                  <defs>
+                    <linearGradient id="cuteConeShade" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#132221" />
+                      <stop offset="32%" stopColor="#4F6361" />
+                      <stop offset="56%" stopColor="#263837" />
+                      <stop offset="100%" stopColor="#0C1716" />
+                    </linearGradient>
+                    <linearGradient id="cuteLightConeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop
+                        offset="0%"
+                        stopColor="#5EEAD4"
+                        stopOpacity={isCuteLampOn ? 0.48 : 0.08}
+                      />
+                      <stop
+                        offset="52%"
+                        stopColor="#2DD4BF"
+                        stopOpacity={isCuteLampOn ? 0.22 : 0.03}
+                      />
+                      <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
+                    </linearGradient>
+                    <radialGradient id="cuteOrbShell" cx="50%" cy="18%" r="76%">
+                      <stop
+                        offset="0%"
+                        stopColor={isCuteLampOn ? '#A7F3D0' : '#355451'}
+                      />
+                      <stop
+                        offset="42%"
+                        stopColor={isCuteLampOn ? '#34D399' : '#1E3432'}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={isCuteLampOn ? '#0D7466' : '#0E1B1A'}
+                      />
+                    </radialGradient>
+                    <radialGradient id="cuteFloorGlow" cx="50%" cy="50%" r="50%">
+                      <stop
+                        offset="0%"
+                        stopColor="#5EEAD4"
+                        stopOpacity={isCuteLampOn ? 0.52 : 0.08}
+                      />
+                      <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
+                    </radialGradient>
+                    <filter id="cuteSoftBlur" x="-30%" y="-20%" width="160%" height="150%">
+                      <feGaussianBlur stdDeviation="8" />
+                    </filter>
+                    <filter id="cuteBulbHalo" x="-80%" y="-80%" width="260%" height="260%">
+                      <feGaussianBlur stdDeviation="6" result="b" />
+                      <feMerge>
+                        <feMergeNode in="b" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+
+                  {/* Top Suspension Rod / Wire */}
+                  <rect x="108.5" y="0" width="3" height="22" fill="#4B5D5B" />
+                  <rect
+                    x="99"
+                    y="16"
+                    width="22"
+                    height="12"
+                    rx="3"
+                    fill="url(#cuteConeShade)"
                   />
-                  <circle
-                    cx="41"
-                    cy="27"
-                    r={isCuteLampOn ? 4 : 3.2}
-                    fill="#042F2E"
+
+                  {/* Soft Volumetric Conical Light Beam */}
+                  <polygon
+                    points="83,76 137,76 218,266 2,266"
+                    fill="url(#cuteLightConeGrad)"
+                    filter="url(#cuteSoftBlur)"
+                    style={{transition: 'opacity 400ms ease'}}
+                  />
+
+                  {/* Floor Reflection Puddle beneath Mascot */}
+                  <ellipse
+                    cx="110"
+                    cy="268"
+                    rx="58"
+                    ry="11"
+                    fill="url(#cuteFloorGlow)"
+                  />
+
+                  {/* Bulb Glow Inside Rim */}
+                  <ellipse
+                    cx="110"
+                    cy="76"
+                    rx="14"
+                    ry="9.5"
+                    fill={isCuteLampOn ? '#FFFFFF' : '#2C4240'}
+                    filter={isCuteLampOn ? 'url(#cuteBulbHalo)' : undefined}
                   />
                   {isCuteLampOn && (
-                    <>
-                      <circle cx="24.2" cy="25.6" r="1.4" fill="#FFFFFF" />
-                      <circle cx="42.2" cy="25.6" r="1.4" fill="#FFFFFF" />
-                    </>
+                    <ellipse
+                      cx="110"
+                      cy="77"
+                      rx="22"
+                      ry="12"
+                      fill="#5EEAD4"
+                      fillOpacity="0.35"
+                      filter="url(#cuteSoftBlur)"
+                    />
                   )}
-                  {/* Blush Cheeks when lit */}
-                  {isCuteLampOn && (
-                    <>
-                      <ellipse
-                        cx="17"
-                        cy="34"
-                        rx="3.2"
-                        ry="1.8"
-                        fill="#FFFFFF"
-                        fillOpacity="0.45"
-                      />
-                      <ellipse
-                        cx="47"
-                        cy="34"
-                        rx="3.2"
-                        ry="1.8"
-                        fill="#FFFFFF"
-                        fillOpacity="0.45"
-                      />
-                    </>
-                  )}
-                  {/* Happy Smile */}
+
+                  {/* Flared Metallic Cone Lampshade */}
                   <path
-                    d={
-                      isCuteLampOn
-                        ? 'M 23 36 Q 32 45 41 36'
-                        : 'M 26 37 Q 32 40 38 37'
-                    }
-                    fill="none"
-                    stroke="#042F2E"
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
+                    d="M 98 26 L 122 26 L 154 73 Q 110 81 66 73 Z"
+                    fill="url(#cuteConeShade)"
+                    stroke={isCuteLampOn ? '#5EEAD4' : '#334847'}
+                    strokeOpacity={isCuteLampOn ? 0.35 : 0.4}
+                    strokeWidth="1"
                   />
+                  {/* Dark Inner Rim at Bottom of Shade */}
+                  <ellipse
+                    cx="110"
+                    cy="74"
+                    rx="43"
+                    ry="5.5"
+                    fill="#081212"
+                    fillOpacity="0.65"
+                  />
+                  <ellipse
+                    cx="110"
+                    cy="75"
+                    rx="13"
+                    ry="7.5"
+                    fill={isCuteLampOn ? '#ECFDF5' : '#334847'}
+                  />
+
+                  {/* Cute Mint Robot Orb Mascot */}
+                  <g
+                    className={isCuteLampOn ? 'animate-gentle-float' : ''}
+                    style={{transformOrigin: '110px 206px'}}
+                  >
+                    {/* Soft Outer Mascot Aura when Lit */}
+                    {isCuteLampOn && (
+                      <circle
+                        cx="110"
+                        cy="206"
+                        r="47"
+                        fill="#2DD4BF"
+                        fillOpacity="0.22"
+                        filter="url(#cuteSoftBlur)"
+                      />
+                    )}
+
+                    {/* Left & Right Rounded Side Ear-Pods */}
+                    <rect
+                      x="61"
+                      y="194"
+                      width="12"
+                      height="24"
+                      rx="6"
+                      fill="url(#cuteOrbShell)"
+                      stroke={isCuteLampOn ? '#99F6E4' : '#24413E'}
+                      strokeOpacity="0.45"
+                      strokeWidth="1"
+                    />
+                    <rect
+                      x="147"
+                      y="194"
+                      width="12"
+                      height="24"
+                      rx="6"
+                      fill="url(#cuteOrbShell)"
+                      stroke={isCuteLampOn ? '#99F6E4' : '#24413E'}
+                      strokeOpacity="0.45"
+                      strokeWidth="1"
+                    />
+
+                    {/* Main Spherical Mint Shell */}
+                    <circle
+                      cx="110"
+                      cy="206"
+                      r="42"
+                      fill="url(#cuteOrbShell)"
+                    />
+                    {/* Top Rim Light Arc from Lamp */}
+                    <path
+                      d="M 76 184 A 41 41 0 0 1 144 184"
+                      fill="none"
+                      stroke={isCuteLampOn ? '#CCFBF1' : '#3B5C59'}
+                      strokeOpacity={isCuteLampOn ? 0.9 : 0.35}
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                    />
+
+                    {/* Recessed Dark Visor / Face Screen */}
+                    <circle
+                      cx="110"
+                      cy="207"
+                      r="32"
+                      fill="#071B19"
+                      stroke="#0D9488"
+                      strokeOpacity={isCuteLampOn ? 0.45 : 0.2}
+                      strokeWidth="1.2"
+                    />
+                    {/* Subtle Glass Reflection on Face */}
+                    <path
+                      d="M 88 188 A 27 27 0 0 1 132 188"
+                      fill="none"
+                      stroke="#99F6E4"
+                      strokeOpacity={isCuteLampOn ? 0.2 : 0.08}
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+
+                    {/* Large Expressive Eyes Looking Upward Toward the Lamp */}
+                    {isCuteLampOn ? (
+                      <>
+                        {/* Left Eye */}
+                        <circle
+                          cx="96"
+                          cy="201"
+                          r="8.4"
+                          fill="#FFFFFF"
+                          filter="url(#cuteBulbHalo)"
+                        />
+                        <circle cx="98.2" cy="198.2" r="3.8" fill="#071B19" />
+                        <circle cx="99.6" cy="196.8" r="1.2" fill="#FFFFFF" />
+
+                        {/* Right Eye */}
+                        <circle
+                          cx="124"
+                          cy="201"
+                          r="8.4"
+                          fill="#FFFFFF"
+                          filter="url(#cuteBulbHalo)"
+                        />
+                        <circle cx="122" cy="198.2" r="3.8" fill="#071B19" />
+                        <circle cx="123.5" cy="196.8" r="1.2" fill="#FFFFFF" />
+
+                        {/* Happy Glowing Smile */}
+                        <path
+                          d="M 98 218 Q 110 227 122 218"
+                          fill="none"
+                          stroke="#FFFFFF"
+                          strokeWidth="3.6"
+                          strokeLinecap="round"
+                          filter="url(#cuteBulbHalo)"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <circle cx="96" cy="202" r="6.8" fill="#183834" />
+                        <circle cx="98" cy="200" r="2.8" fill="#071B19" />
+                        <circle cx="124" cy="202" r="6.8" fill="#183834" />
+                        <circle cx="122" cy="200" r="2.8" fill="#071B19" />
+                        <path
+                          d="M 101 219 Q 110 223 119 219"
+                          fill="none"
+                          stroke="#2B5953"
+                          strokeWidth="2.8"
+                          strokeLinecap="round"
+                        />
+                      </>
+                    )}
+                  </g>
                 </svg>
               </button>
-
-              <button
-                type="button"
-                dir="rtl"
-                onClick={handleCordPullAction}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-teal-400/25 bg-teal-950/60 px-3.5 py-1 text-[11px] font-semibold text-teal-200 transition-colors hover:border-teal-300/50 hover:bg-teal-900/60 whitespace-nowrap"
-              >
-                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[#5EEAD4]" />
-                <span>
-                  {isCuteLampOn ? 'اسحب الحبل للإطفاء' : 'اسحب الحبل للإضاءة'}
-                </span>
-              </button>
             </div>
+
+            <button
+              type="button"
+              dir="rtl"
+              onClick={handleCordPullAction}
+              className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-teal-400/25 bg-teal-950/60 px-3.5 py-1 text-[11px] font-semibold text-teal-200 transition-colors hover:border-teal-300/50 hover:bg-teal-900/60 whitespace-nowrap"
+            >
+              <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[#5EEAD4]" />
+              <span>
+                {isCuteLampOn ? 'اسحب الحبل للإطفاء' : 'اسحب الحبل للإضاءة'}
+              </span>
+            </button>
           </div>
 
           {/* RIGHT ZONE: Arabic RTL Illuminated Login Form */}

@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {type CSSProperties, type FormEvent, useEffect, useRef, useState} from 'react';
 import {
   exportCertificateHtml,
   exportCertificatePng,
@@ -55,6 +55,7 @@ interface VideosSectionProps {
   onGoogleSignIn: () => Promise<void>;
   onPrintCertificate: (cert: StudentCertificate) => void;
   onRefreshVideos: () => void;
+  onCelebrate?: (label: string) => void;
 }
 
 function formatArabicDate(iso: string): string {
@@ -96,6 +97,7 @@ export default function VideosSection({
   onGoogleSignIn,
   onPrintCertificate,
   onRefreshVideos,
+  onCelebrate,
 }: VideosSectionProps) {
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
@@ -394,6 +396,7 @@ export default function VideosSection({
           throw new Error('Failed to issue certificate');
         }
         setEarnedCertificate(certData.certificate as StudentCertificate);
+        onCelebrate?.('مبارك! تم إصدار شهادة التقدير');
         setQuizFeedback({
           type: 'success',
           message: `ما شاء الله! أجبت على جميع الأسئلة (${score} من ${totalQuestions}) بنجاح — تم إصدار شهادة التقدير وتسجيل اسمك لدى الأستاذ.`,
@@ -456,6 +459,7 @@ export default function VideosSection({
         branch: activeVideo.branch,
       });
       setEarnedCertificate(cert);
+      onCelebrate?.('مبارك! تم إصدار شهادة التقدير');
       setQuizFeedback({
         type: 'success',
         message: `ما شاء الله! أجبت على جميع الأسئلة (${score} من ${totalQuestions}) بنجاح — تم إصدار شهادة التقدير وتسجيل اسمك لدى الأستاذ.`,
@@ -590,11 +594,28 @@ export default function VideosSection({
         {/* Content Area */}
         <div className="mt-8">
           {loading ? (
-            <div className="rounded-2xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] p-12 text-center text-sm text-[var(--theme-text-muted)]">
-              جارٍ تحميل مكتبة الدروس...
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="flex flex-col justify-between rounded-2xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] p-6 shadow-sm"
+                >
+                  <div>
+                    <div className="animate-skeleton-shimmer h-3.5 w-28 rounded-full" />
+                    <div className="animate-skeleton-shimmer mt-4 h-7 w-4/5 rounded-lg" />
+                    <div className="animate-skeleton-shimmer mt-3 h-3.5 w-full rounded" />
+                    <div className="animate-skeleton-shimmer mt-2 h-3.5 w-2/3 rounded" />
+                  </div>
+                  <div className="mt-6 flex items-center justify-between border-t border-[var(--theme-accent)]/15 pt-4">
+                    <div className="animate-skeleton-shimmer h-3.5 w-24 rounded" />
+                    <div className="animate-skeleton-shimmer h-9 w-24 rounded-xl" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : filteredVideos.length === 0 ? (
-            <div className="rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)]/80 p-10 text-center sm:p-14">
+            <div className="animate-card-reveal rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)]/80 p-10 text-center sm:p-14">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--theme-accent)]/35 bg-[var(--theme-bg)] text-[var(--theme-accent)]">
                 <Film className="h-6 w-6" aria-hidden="true" />
               </div>
@@ -608,7 +629,7 @@ export default function VideosSection({
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredVideos.map((video) => {
+              {filteredVideos.map((video, idx) => {
                 const videoQuizCount = getVideoQuizQuestions(video).length;
                 const progress = progressMap[video.id];
                 const isCompleted = Boolean(progress?.completed);
@@ -619,8 +640,9 @@ export default function VideosSection({
 
                 return (
                   <article
-                    key={video.id}
-                    className={`flex flex-col justify-between rounded-2xl border bg-[var(--theme-surface)] p-6 shadow-sm transition-colors hover:border-[var(--theme-accent)]/60 ${
+                    key={`${selectedGrade}-${selectedBranch}-${video.id}`}
+                    style={{'--stagger-i': Math.min(idx, 8)} as CSSProperties}
+                    className={`animate-card-reveal flex flex-col justify-between rounded-2xl border bg-[var(--theme-surface)] p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[var(--theme-accent)]/60 hover:shadow-md ${
                       isCompleted
                         ? 'border-emerald-500/45'
                         : 'border-[var(--theme-accent)]/25'
@@ -704,13 +726,16 @@ export default function VideosSection({
                         <button
                           type="button"
                           onClick={() => setActiveVideo(video)}
-                          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap shadow-sm transition-colors ${
+                          className={`group/btn inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap shadow-sm transition-all duration-150 active:scale-[0.98] ${
                             isCompleted
                               ? 'border border-emerald-600/35 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                               : 'bg-[var(--theme-cta)] text-[var(--theme-cta-contrast)] hover:bg-[var(--theme-cta-hover)]'
                           }`}
                         >
-                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Play
+                            className="h-3.5 w-3.5 transition-transform duration-150 group-hover/btn:scale-115"
+                            aria-hidden="true"
+                          />
                           <span>
                             {isCompleted
                               ? 'إعادة المشاهدة'
@@ -737,7 +762,7 @@ export default function VideosSection({
           aria-labelledby="video-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
         >
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-bg-secondary)]">
+          <div className="animate-modal-pop flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-bg-secondary)] shadow-2xl">
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-4 border-b border-[var(--theme-accent)]/20 px-5 py-4 sm:px-6">
               <div>
@@ -974,9 +999,9 @@ export default function VideosSection({
                       </button>
                     </div>
                   ) : earnedCertificate ? (
-                    <div className="mt-4 rounded-2xl border-2 border-[var(--theme-accent)] bg-[var(--theme-card)] p-5 text-center">
+                    <div className="animate-pop-in cta-sheen-overlay mt-4 rounded-2xl border-2 border-[var(--theme-accent)] bg-[var(--theme-card)] p-5 text-center shadow-lg">
                       <CheckCircle2
-                        className="mx-auto h-9 w-9 text-[var(--theme-accent)]"
+                        className="animate-pop-in mx-auto h-9 w-9 text-[var(--theme-accent)]"
                         aria-hidden="true"
                       />
                       <h5 className="font-amiri mt-2 text-2xl font-bold text-[var(--theme-accent)]">
@@ -1243,9 +1268,10 @@ export default function VideosSection({
                 {/* Comments List */}
                 <div className="mt-5 space-y-3">
                   {commentsLoading ? (
-                    <p className="text-xs text-[var(--theme-text-muted)]">
-                      جارٍ تحميل التعليقات...
-                    </p>
+                    <div className="space-y-2.5" aria-hidden="true">
+                      <div className="animate-skeleton-shimmer h-16 w-full rounded-xl" />
+                      <div className="animate-skeleton-shimmer h-16 w-full rounded-xl" />
+                    </div>
                   ) : comments.length === 0 ? (
                     <p className="rounded-xl border border-[var(--theme-accent)]/15 bg-[var(--theme-surface)] p-4 text-center text-xs text-[var(--theme-text-muted)]">
                       لا توجد تعليقات على هذا الدرس بعد. كن أول من يشارك سؤاله

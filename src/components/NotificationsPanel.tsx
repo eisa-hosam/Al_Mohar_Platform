@@ -77,7 +77,7 @@ export default function NotificationsPanel({
       aria-labelledby="notifications-panel-title"
       className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-5"
     >
-      <div className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--theme-accent)]/30 bg-[var(--theme-surface)] shadow-2xl">
+      <div className="animate-modal-pop flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--theme-accent)]/30 bg-[var(--theme-surface)] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--theme-accent)]/15 bg-[var(--theme-bg)] px-5 py-4">
           <div className="flex items-center gap-2.5">

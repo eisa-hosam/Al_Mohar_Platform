@@ -1,5 +1,5 @@
 import {ArrowLeft, CheckCircle2} from 'lucide-react';
-import {useState} from 'react';
+import {type CSSProperties, useState} from 'react';
 import {
   AZHAR_GRADES,
   type AzharGradeId,
@@ -106,7 +106,7 @@ export default function GradesSection({
         </div>
 
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleGrades.map((grade) => {
+          {visibleGrades.map((grade, idx) => {
             const isSelected = selectedGrade === grade.id;
             const lessonCount = countByGrade.get(grade.id) || 0;
             const doneCount = completedByGrade.get(grade.id) || 0;
@@ -117,13 +117,14 @@ export default function GradesSection({
 
             return (
               <button
-                key={grade.id}
+                key={`${stageFilter}-${grade.id}`}
                 type="button"
                 onClick={() => onSelectGrade(grade.id)}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 text-right transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent-light)] ${
+                style={{'--stagger-i': idx} as CSSProperties}
+                className={`animate-card-reveal group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 text-right transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent-light)] ${
                   isSelected
                     ? 'border-[var(--theme-accent)] bg-[var(--theme-card)] shadow-lg'
-                    : 'border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] hover:-translate-y-0.5 hover:border-[var(--theme-accent)]/60 hover:bg-[var(--theme-card)]'
+                    : 'border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] hover:-translate-y-1 hover:border-[var(--theme-accent)]/60 hover:bg-[var(--theme-card)] hover:shadow-md'
                 }`}
               >
                 <div

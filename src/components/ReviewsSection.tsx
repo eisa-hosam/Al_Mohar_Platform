@@ -1,5 +1,5 @@
-import {Send, Star} from 'lucide-react';
-import {type FormEvent, useEffect, useState} from 'react';
+import {Check, Send, Star} from 'lucide-react';
+import {type CSSProperties, type FormEvent, useEffect, useState} from 'react';
 import {addReviewToFirestore} from '../firebase';
 import {
   AZHAR_GRADES,
@@ -180,7 +180,7 @@ export default function ReviewsSection({
                       <span className="w-12 shrink-0">{star} نجوم</span>
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--theme-bg)]">
                         <div
-                          className="h-full rounded-full bg-[var(--theme-accent)]"
+                          className="h-full rounded-full bg-[var(--theme-accent)] transition-all duration-700 ease-out"
                           style={{width: `${pct}%`}}
                         />
                       </div>
@@ -231,7 +231,7 @@ export default function ReviewsSection({
                           aria-label={`${star} نجوم`}
                           onMouseEnter={() => setHoverRating(star)}
                           onClick={() => setRating(star)}
-                          className="rounded p-1 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-[var(--theme-accent-light)]"
+                          className="rounded p-1 transition-transform duration-150 hover:scale-120 active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--theme-accent-light)]"
                         >
                           <Star
                             className={`h-7 w-7 ${
@@ -313,17 +313,22 @@ export default function ReviewsSection({
                     </p>
                   )}
                   {success && (
-                    <p className="mt-2 text-xs text-[var(--theme-accent-light)]">
-                      شكراً لك! تم نشر تقييمك وحفظه بنجاح.
+                    <p className="animate-pop-in mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--theme-accent-light)]">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>شكراً لك! تم نشر تقييمك وحفظه بنجاح.</span>
                     </p>
                   )}
 
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="mt-4 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2 text-sm font-bold text-[var(--theme-accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="mt-4 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2 text-sm font-bold text-[var(--theme-accent-contrast)] transition-all duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
                   >
-                    <Send className="h-4 w-4" aria-hidden="true" />
+                    {success && !submitting ? (
+                      <Check className="animate-pop-in h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                    )}
                     <span>{submitting ? 'جارٍ النشر...' : 'نشر التقييم'}</span>
                   </button>
                 </>
@@ -345,10 +350,11 @@ export default function ReviewsSection({
                   </p>
                 </div>
               ) : (
-                summary.reviews.map((rev) => (
+                summary.reviews.map((rev, idx) => (
                   <article
                     key={rev.id}
-                    className="rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-5"
+                    style={{'--stagger-i': Math.min(idx, 6)} as CSSProperties}
+                    className="animate-card-reveal rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--theme-accent)]/45"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs">

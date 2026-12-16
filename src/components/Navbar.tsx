@@ -93,9 +93,12 @@ export default function Navbar({
             aria-label="تنبيهات الدروس الجديدة"
             className="relative inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-[var(--theme-accent)]/35 bg-[var(--theme-surface)] text-[var(--theme-accent-light)] transition-colors hover:border-[var(--theme-accent)] hover:bg-[var(--theme-card)]"
           >
-            <Bell className="h-4 w-4" aria-hidden="true" />
+            <Bell
+              className={`h-4 w-4 ${unreadNotificationsCount > 0 ? 'animate-bell-ring' : ''}`}
+              aria-hidden="true"
+            />
             {unreadNotificationsCount > 0 && (
-              <span className="absolute -top-1.5 -left-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--theme-cta)] px-1 text-[10px] font-extrabold text-[var(--theme-cta-contrast)] shadow-sm tabular-nums">
+              <span className="animate-pop-in absolute -top-1.5 -left-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--theme-cta)] px-1 text-[10px] font-extrabold text-[var(--theme-cta-contrast)] shadow-sm tabular-nums">
                 {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
               </span>
             )}
@@ -198,7 +201,7 @@ export default function Navbar({
       {mobileOpen && (
         <nav
           aria-label="قائمة الهاتف"
-          className="border-t border-[var(--theme-accent)]/15 bg-[var(--theme-bg-secondary)] px-4 py-3 lg:hidden"
+          className="animate-card-reveal border-t border-[var(--theme-accent)]/15 bg-[var(--theme-bg-secondary)] px-4 py-3 lg:hidden"
         >
           <div className="flex flex-col gap-1.5">
             {NAV_LINKS.map((item) => (

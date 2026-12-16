@@ -2,6 +2,7 @@ import {BellRing, X} from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import AskTeacherSection from './components/AskTeacherSection';
 import AuthModal from './components/AuthModal';
+import CelebrationBurst from './components/CelebrationBurst';
 import Footer from './components/Footer';
 import GradesSection from './components/GradesSection';
 import HeroSection from './components/HeroSection';
@@ -253,6 +254,37 @@ export default function App() {
   const [certificateToPrint, setCertificateToPrint] =
     useState<StudentCertificate | null>(null);
 
+  // Scroll Progress Bar (#7) & Completion Celebration Burst (#1)
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [celebrationKey, setCelebrationKey] = useState(0);
+  const [celebrationLabel, setCelebrationLabel] = useState<string | undefined>(
+    undefined,
+  );
+
+  const triggerCelebration = useCallback((label?: string) => {
+    setCelebrationLabel(label);
+    setCelebrationKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
+    const updateScroll = () => {
+      const doc = document.documentElement;
+      const maxScroll = doc.scrollHeight - window.innerHeight;
+      if (maxScroll <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
+    };
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, {passive: true});
+    window.addEventListener('resize', updateScroll, {passive: true});
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, []);
+
   // Apply active theme immediately on change
   useEffect(() => {
     applyPlatformTheme(activeTheme);
@@ -401,6 +433,9 @@ export default function App() {
         ...input,
         updatedAt: new Date().toISOString(),
       };
+      const wasCompleted = Boolean(progressMap[input.videoId]?.completed);
+      const newlyCompleted = Boolean(input.completed && !wasCompleted);
+
       setProgressMap((prev) => {
         const next = {...prev, [input.videoId]: record};
         try {
@@ -410,6 +445,18 @@ export default function App() {
         }
         return next;
       });
+
+      if (newlyCompleted) {
+        const gradeVideos = videos.filter((v) => v.gradeId === input.gradeId);
+        const completedCount = gradeVideos.filter(
+          (v) => v.id === input.videoId || progressMap[v.id]?.completed,
+        ).length;
+        if (gradeVideos.length > 0 && completedCount === gradeVideos.length) {
+          triggerCelebration('ما شاء الله! أتممت جميع دروس هذا الصف 100%');
+        } else {
+          triggerCelebration('أحسنت! تم إتمام الدرس بنجاح');
+        }
+      }
 
       const deviceKey = getOrCreateDeviceKey();
       void (async () => {
@@ -432,7 +479,7 @@ export default function App() {
         }
       })();
     },
-    [googleUser, studentToken],
+    [googleUser, progressMap, studentToken, triggerCelebration, videos],
   );
 
   const loadGlobalTheme = useCallback(async () => {
@@ -908,7 +955,21 @@ export default function App() {
 
   return (
     <>
-      <div className="azhar-geometric-bg no-print min-h-screen text-[var(--theme-text)]">
+      {/* Top Scroll Reading Progress Bar */}
+      <div
+        aria-hidden="true"
+        className="no-print pointer-events-none fixed top-0 right-0 left-0 z-50 h-[3px] bg-transparent"
+      >
+        <div
+          className="h-full w-full bg-gradient-to-l from-[var(--theme-cta)] via-[var(--theme-accent)] to-[var(--theme-accent-light)] transition-transform duration-150 ease-out"
+          style={{
+            transform: `scaleX(${scrollProgress})`,
+            transformOrigin: 'right center',
+          }}
+        />
+      </div>
+
+      <div className="azhar-geometric-bg no-print min-h-screen text-[var(--theme-text)] transition-colors duration-300">
         <Navbar
           googleUser={activeUser}
           isFirebaseAdmin={isFirebaseAdmin}
@@ -935,7 +996,7 @@ export default function App() {
         />
 
         <main>
-          <HeroSection facebookUrl={FACEBOOK_URL} />
+          <HeroSection facebookUrl={FACEBOOK_URL} lessonsCount={videos.length} />
 
           <GradesSection
             selectedGrade={selectedGrade}
@@ -960,6 +1021,7 @@ export default function App() {
             onGoogleSignIn={handleOpenAuthModal}
             onPrintCertificate={handlePrintCertificate}
             onRefreshVideos={loadVideos}
+            onCelebrate={(msg) => triggerCelebration(msg)}
           />
 
           <AskTeacherSection />
@@ -1073,10 +1135,10 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-surface)] p-4 shadow-2xl"
+          className="animate-toast-slide-in no-print fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-surface)] p-4 shadow-2xl"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--theme-cta)] text-[var(--theme-cta-contrast)]">
-            <BellRing className="h-4 w-4" aria-hidden="true" />
+            <BellRing className="animate-bell-ring h-4 w-4" aria-hidden="true" />
           </div>
           <button
             type="button"
@@ -1103,6 +1165,8 @@ export default function App() {
           </button>
         </div>
       )}
+
+      <CelebrationBurst triggerKey={celebrationKey} label={celebrationLabel} />
 
       <OfflineIndicator />
     </>

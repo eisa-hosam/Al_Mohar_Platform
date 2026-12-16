@@ -1,5 +1,5 @@
 import {Check, Copy, Lock, Search, Send} from 'lucide-react';
-import {type FormEvent, useCallback, useEffect, useState} from 'react';
+import {type CSSProperties, type FormEvent, useCallback, useEffect, useState} from 'react';
 import {AZHAR_GRADES, type AzharGradeId, type StudentInquiry} from '../types';
 
 const STUDENT_KEY_STORAGE = 'almohr_student_inquiry_key_v1';
@@ -256,7 +256,7 @@ export default function AskTeacherSection() {
               )}
 
               {successCode && (
-                <div className="rounded-xl border border-[var(--theme-accent)]/45 bg-[var(--theme-card)] p-3.5 text-xs text-[var(--theme-text)]">
+                <div className="animate-pop-in rounded-xl border border-[var(--theme-accent)]/45 bg-[var(--theme-card)] p-3.5 text-xs text-[var(--theme-text)]">
                   <p className="font-semibold text-[var(--theme-accent-light)]">
                     تم إرسال استفسارك بسرية تامة للأستاذ محمد المهر.
                   </p>
@@ -286,9 +286,13 @@ export default function AskTeacherSection() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2.5 text-sm font-bold text-[var(--theme-accent-contrast)] transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--theme-accent)] px-5 py-2.5 text-sm font-bold text-[var(--theme-accent-contrast)] transition-all duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
               >
-                <Send className="h-4 w-4" aria-hidden="true" />
+                {successCode && !submitting ? (
+                  <Check className="animate-pop-in h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                )}
                 <span>{submitting ? 'جارٍ الإرسال...' : 'إرسال الاستفسار السري'}</span>
               </button>
             </div>
@@ -346,10 +350,11 @@ export default function AskTeacherSection() {
                   </p>
                 </div>
               ) : (
-                myInquiries.map((inq) => (
+                myInquiries.map((inq, idx) => (
                   <article
                     key={inq.id}
-                    className="rounded-xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-5"
+                    style={{'--stagger-i': Math.min(idx, 6)} as CSSProperties}
+                    className="animate-card-reveal rounded-xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--theme-accent)]/45"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--theme-text-muted)]">
                       <div className="flex flex-wrap items-center gap-2">

@@ -27,6 +27,7 @@
     background-color: var(--theme-bg);
     color: var(--theme-text);
     scroll-behavior: smooth;
+    transition: background-color 320ms ease, color 320ms ease;
   }
 
   h1, h2, .font-amiri {
@@ -174,6 +175,195 @@
 
 .animate-orbit-reverse {
   animation: orbitSpinCCW 19s linear infinite;
+}
+
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-gentle-float {
+  animation: gentleFloat 4.2s ease-in-out infinite;
+}
+
+@keyframes cardRevealUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-card-reveal {
+  animation: cardRevealUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 55ms);
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-modal-pop {
+  animation: modalPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
+  }
+}
+
+.animate-toast-slide-in {
+  animation: toastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bellRing {
+  0%, 55%, 100% {
+    transform: rotate(0deg);
+  }
+  62% {
+    transform: rotate(14deg);
+  }
+  69% {
+    transform: rotate(-12deg);
+  }
+  76% {
+    transform: rotate(9deg);
+  }
+  83% {
+    transform: rotate(-6deg);
+  }
+  90% {
+    transform: rotate(3deg);
+  }
+}
+
+.animate-bell-ring {
+  transform-origin: top center;
+  animation: bellRing 4.5s ease-in-out infinite;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--theme-bg-secondary) 85%, transparent) 25%,
+    color-mix(in srgb, var(--theme-accent) 16%, var(--theme-surface)) 50%,
+    color-mix(in srgb, var(--theme-bg-secondary) 85%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes ctaSheen {
+  0%, 72% {
+    transform: translateX(130%) skewX(-20deg);
+    opacity: 0;
+  }
+  78% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateX(-160%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.cta-sheen-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-sheen-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: ctaSheen 5.5s ease-in-out infinite;
+}
+
+@keyframes confettiPiece {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), calc(var(--ty, -80px) + 140px)) rotate(var(--rot, 180deg)) scale(0.6);
+  }
+}
+
+.animate-confetti-piece {
+  animation: confettiPiece 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slowOrbitBackdrop {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-slow-spin {
+  animation: slowOrbitBackdrop 72s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
