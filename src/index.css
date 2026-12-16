@@ -96,6 +96,86 @@
   }
 }
 
+@keyframes orbGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 22px rgba(255, 211, 105, 0.75), 0 0 42px rgba(255, 193, 7, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(255, 211, 105, 0.95), 0 0 64px rgba(255, 193, 7, 0.55);
+  }
+}
+
+@keyframes authFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-orb-glow {
+  animation: orbGlowPulse 2.2s ease-in-out infinite;
+}
+
+.animate-auth-fade-in {
+  animation: authFadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ringSegmentGlow {
+  0%, 100% {
+    stroke: #2c4766;
+    filter: none;
+    opacity: 0.45;
+  }
+  20% {
+    stroke: #38bdf8;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.95));
+    opacity: 1;
+  }
+  42% {
+    stroke: #0ea5e9;
+    filter: drop-shadow(0 0 3px rgba(14, 165, 233, 0.5));
+    opacity: 0.72;
+  }
+}
+
+.animate-ring-segment {
+  animation: ringSegmentGlow 3s linear infinite;
+}
+
+@keyframes orbitSpinCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbitSpinCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-orbit-fast {
+  animation: orbitSpinCW 9s linear infinite;
+}
+
+.animate-orbit-slow {
+  animation: orbitSpinCW 15s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbitSpinCCW 19s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
