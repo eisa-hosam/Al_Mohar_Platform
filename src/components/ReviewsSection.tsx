@@ -72,13 +72,29 @@ export default function ReviewsSection({
     setSuccess(false);
 
     try {
-      await addReviewToFirestore({
-        authorUid: googleUser.uid,
-        studentName: trimmedName,
-        gradeId,
-        rating,
-        comment: trimmedComment,
-      });
+      if (googleUser.providerId === 'platform-email') {
+        const res = await fetch('/api/reviews', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            studentName: trimmedName,
+            gradeId,
+            rating,
+            comment: trimmedComment,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error('Failed to save review');
+        }
+      } else {
+        await addReviewToFirestore({
+          authorUid: googleUser.uid,
+          studentName: trimmedName,
+          gradeId,
+          rating,
+          comment: trimmedComment,
+        });
+      }
 
       setComment('');
       setRating(5);

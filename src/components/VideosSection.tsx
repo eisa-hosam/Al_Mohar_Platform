@@ -1,17 +1,20 @@
 import {
   Award,
+  Check,
   CheckCircle2,
+  Clock,
   Download,
   FileText,
   Film,
   MessageSquare,
   Play,
   Printer,
+  RotateCcw,
   Send,
   Trash2,
   X,
 } from 'lucide-react';
-import {type FormEvent, useEffect, useState} from 'react';
+import {type FormEvent, useEffect, useRef, useState} from 'react';
 import {
   exportCertificateHtml,
   exportCertificatePng,
@@ -33,6 +36,7 @@ import {
   type StudentCertificate,
   type VideoComment,
   type VideoItem,
+  type VideoProgressRecord,
 } from '../types';
 
 interface VideosSectionProps {
@@ -43,6 +47,11 @@ interface VideosSectionProps {
   googleUser: GoogleUserInfo | null;
   isFirebaseAdmin: boolean;
   teacherToken: string | null;
+  studentToken: string | null;
+  progressMap: Record<string, VideoProgressRecord>;
+  onSaveProgress: (record: Omit<VideoProgressRecord, 'updatedAt'>) => void;
+  requestedVideoId?: string | null;
+  onClearRequestedVideo?: () => void;
   onGoogleSignIn: () => Promise<void>;
   onPrintCertificate: (cert: StudentCertificate) => void;
   onRefreshVideos: () => void;
@@ -60,6 +69,13 @@ function formatArabicDate(iso: string): string {
   }
 }
 
+function formatSecondsMMSS(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
 function getGradeTitle(gradeId: AzharGradeId): string {
   return AZHAR_GRADES.find((g) => g.id === gradeId)?.title || '';
 }
@@ -72,12 +88,20 @@ export default function VideosSection({
   googleUser,
   isFirebaseAdmin,
   teacherToken,
+  studentToken,
+  progressMap,
+  onSaveProgress,
+  requestedVideoId,
+  onClearRequestedVideo,
   onGoogleSignIn,
   onPrintCertificate,
   onRefreshVideos,
 }: VideosSectionProps) {
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
+  const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
+  const lastSavedWatchRef = useRef<number>(0);
+  const [resumedFromSec, setResumedFromSec] = useState<number | null>(null);
   const [comments, setComments] = useState<VideoComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [authorName, setAuthorName] = useState('');
@@ -109,6 +133,14 @@ export default function VideosSection({
     return true;
   });
 
+  const completedInView = filteredVideos.filter(
+    (v) => progressMap[v.id]?.completed,
+  ).length;
+  const viewProgressPct =
+    filteredVideos.length > 0
+      ? Math.round((completedInView / filteredVideos.length) * 100)
+      : 0;
+
   useEffect(() => {
     if (googleUser?.displayName) {
       setAuthorName((prev) => prev || googleUser.displayName);
@@ -117,8 +149,19 @@ export default function VideosSection({
   }, [googleUser]);
 
   useEffect(() => {
+    if (!requestedVideoId) return;
+    const target = videos.find((v) => v.id === requestedVideoId);
+    if (target) {
+      setActiveVideo(target);
+      onClearRequestedVideo?.();
+    }
+  }, [requestedVideoId, videos, onClearRequestedVideo]);
+
+  useEffect(() => {
     if (!activeVideo) return;
     let cancelled = false;
+    lastSavedWatchRef.current = 0;
+    setResumedFromSec(null);
     setCommentsLoading(true);
     setCommentError('');
     setSelectedAnswers({});
@@ -126,10 +169,27 @@ export default function VideosSection({
     setQuizFeedback(null);
     setEarnedCertificate(null);
 
-    fetchCommentsFromFirestore(activeVideo.id)
-      .then((list) => {
+    Promise.all([
+      fetchCommentsFromFirestore(activeVideo.id).catch(() => [] as VideoComment[]),
+      fetch(`/api/videos/${activeVideo.id}/comments`)
+        .then((r) => (r.ok ? r.json() : {comments: []}))
+        .then((d) =>
+          Array.isArray(d.comments) ? (d.comments as VideoComment[]) : [],
+        )
+        .catch(() => [] as VideoComment[]),
+    ])
+      .then(([firestoreList, serverList]) => {
         if (!cancelled) {
-          setComments(list);
+          const map = new Map<string, VideoComment>();
+          for (const c of [...firestoreList, ...serverList]) {
+            map.set(c.id, c);
+          }
+          const merged = Array.from(map.values()).sort(
+            (a, b) =>
+              (new Date(a.createdAt).getTime() || 0) -
+              (new Date(b.createdAt).getTime() || 0),
+          );
+          setComments(merged);
         }
       })
       .catch(() => {
@@ -149,7 +209,7 @@ export default function VideosSection({
   async function handleCommentSubmit(e: FormEvent) {
     e.preventDefault();
     if (!activeVideo) return;
-    if (!googleUser) {
+    if (!googleUser && !teacherToken) {
       setCommentError('يرجى تسجيل الدخول أولاً لإضافة تعليق.');
       return;
     }
@@ -158,7 +218,7 @@ export default function VideosSection({
     const isTeacherPoster = isFirebaseAdmin || Boolean(teacherToken);
     const trimmedAuthor = isTeacherPoster
       ? 'الأستاذ محمد المهر'
-      : authorName.trim() || googleUser.displayName;
+      : authorName.trim() || googleUser?.displayName || '';
 
     if (!trimmedAuthor || !trimmedContent) {
       setCommentError('يرجى كتابة الاسم ونص التعليق.');
@@ -169,6 +229,34 @@ export default function VideosSection({
     setCommentError('');
 
     try {
+      const useServer =
+        !googleUser ||
+        googleUser.providerId === 'platform-email' ||
+        (Boolean(teacherToken) && !isFirebaseAdmin);
+
+      if (useServer) {
+        const authToken = teacherToken || studentToken || '';
+        const res = await fetch(`/api/videos/${activeVideo.id}/comments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? {Authorization: `Bearer ${authToken}`} : {}),
+          },
+          body: JSON.stringify({
+            authorName: trimmedAuthor,
+            content: trimmedContent,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.comment) {
+          throw new Error(data?.error || 'Failed to save comment');
+        }
+        setComments((prev) => [...prev, data.comment as VideoComment]);
+        setCommentText('');
+        onRefreshVideos();
+        return;
+      }
+
       const created = await addCommentToFirestore({
         videoId: activeVideo.id,
         authorUid: googleUser.uid,
@@ -190,7 +278,22 @@ export default function VideosSection({
   async function handleDeleteComment(commentId: string) {
     if (!activeVideo) return;
     try {
-      await deleteCommentFromFirestore(activeVideo.id, commentId);
+      if (googleUser && googleUser.providerId !== 'platform-email') {
+        await deleteCommentFromFirestore(activeVideo.id, commentId).catch(
+          () => {},
+        );
+      }
+      const authToken =
+        teacherToken ||
+        studentToken ||
+        (await getCurrentUserIdToken()) ||
+        '';
+      if (authToken) {
+        await fetch(`/api/videos/${activeVideo.id}/comments/${commentId}`, {
+          method: 'DELETE',
+          headers: {Authorization: `Bearer ${authToken}`},
+        }).catch(() => {});
+      }
       setComments((prev) => prev.filter((c) => c.id !== commentId));
       onRefreshVideos();
     } catch {
@@ -238,6 +341,66 @@ export default function VideosSection({
     setIssuingCert(true);
     setQuizFeedback(null);
     try {
+      const isServerStudent = googleUser.providerId === 'platform-email';
+      if (isServerStudent) {
+        if (!studentToken) {
+          throw new Error('Missing student token');
+        }
+        const subRes = await fetch('/api/quiz-submissions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${studentToken}`,
+          },
+          body: JSON.stringify({
+            videoId: activeVideo.id,
+            videoTitle: activeVideo.title,
+            gradeId: activeVideo.gradeId,
+            branch: activeVideo.branch,
+            studentName: finalStudentName,
+            score,
+            totalQuestions,
+            selectedAnswers: answersArray,
+          }),
+        });
+        if (!subRes.ok) {
+          throw new Error('Failed to save quiz submission');
+        }
+
+        if (score < totalQuestions) {
+          setQuizFeedback({
+            type: 'error',
+            message: `حصلت على ${score} من ${totalQuestions}. أجب على جميع الأسئلة بشكل صحيح للحصول على شهادة التقدير — يمكنك المراجعة والمحاولة الآن.`,
+          });
+          return;
+        }
+
+        const certRes = await fetch('/api/certificates', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${studentToken}`,
+          },
+          body: JSON.stringify({
+            videoId: activeVideo.id,
+            videoTitle: activeVideo.title,
+            gradeId: activeVideo.gradeId,
+            branch: activeVideo.branch,
+            studentName: finalStudentName,
+          }),
+        });
+        const certData = await certRes.json();
+        if (!certRes.ok || !certData?.certificate) {
+          throw new Error('Failed to issue certificate');
+        }
+        setEarnedCertificate(certData.certificate as StudentCertificate);
+        setQuizFeedback({
+          type: 'success',
+          message: `ما شاء الله! أجبت على جميع الأسئلة (${score} من ${totalQuestions}) بنجاح — تم إصدار شهادة التقدير وتسجيل اسمك لدى الأستاذ.`,
+        });
+        return;
+      }
+
       await saveQuizSubmissionInFirestore({
         videoId: activeVideo.id,
         videoTitle: activeVideo.title,
@@ -387,8 +550,45 @@ export default function VideosSection({
           ))}
         </div>
 
+        {/* Student Progress Overview Banner */}
+        {!loading && filteredVideos.length > 0 && (
+          <div className="mt-6 rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--theme-card)] text-[var(--theme-accent)]">
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-[var(--theme-text)]">
+                    تقدّمك الدراسي{' '}
+                    {selectedGrade === 'all'
+                      ? 'في المنصة'
+                      : `— ${getGradeTitle(selectedGrade)}`}
+                  </p>
+                  <p className="text-xs text-[var(--theme-text-muted)] tabular-nums">
+                    أتممت {completedInView} من أصل {filteredVideos.length} درس
+                    {filteredVideos.length - completedInView > 0
+                      ? ` · متبقٍ ${filteredVideos.length - completedInView} درس`
+                      : ' · ما شاء الله، أتممت كل دروس هذا القسم!'}
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-xl bg-[var(--theme-card)] px-3 py-1 text-sm font-extrabold text-[var(--theme-accent)] tabular-nums">
+                {viewProgressPct}%
+              </span>
+            </div>
+
+            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[var(--theme-bg-secondary)]">
+              <div
+                className="h-full rounded-full bg-[var(--theme-accent)] transition-all duration-500"
+                style={{width: `${viewProgressPct}%`}}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Content Area */}
-        <div className="mt-10">
+        <div className="mt-8">
           {loading ? (
             <div className="rounded-2xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] p-12 text-center text-sm text-[var(--theme-text-muted)]">
               جارٍ تحميل مكتبة الدروس...
@@ -410,32 +610,64 @@ export default function VideosSection({
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredVideos.map((video) => {
                 const videoQuizCount = getVideoQuizQuestions(video).length;
+                const progress = progressMap[video.id];
+                const isCompleted = Boolean(progress?.completed);
+                const hasResume =
+                  !isCompleted &&
+                  Boolean(progress && progress.watchedSeconds >= 5);
+                const resumePct = progress?.progressPercent || 0;
+
                 return (
                   <article
                     key={video.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-6 shadow-sm transition-colors hover:border-[var(--theme-accent)]/60"
+                    className={`flex flex-col justify-between rounded-2xl border bg-[var(--theme-surface)] p-6 shadow-sm transition-colors hover:border-[var(--theme-accent)]/60 ${
+                      isCompleted
+                        ? 'border-emerald-500/45'
+                        : 'border-[var(--theme-accent)]/25'
+                    }`}
                   >
                     <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--theme-accent)]">
-                        <span>{getGradeTitle(video.gradeId)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{video.branch}</span>
-                        {videoQuizCount > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--theme-accent-light)]">
-                              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--theme-accent)]">
+                          <span>{getGradeTitle(video.gradeId)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{video.branch}</span>
+                        </div>
+
+                        {isCompleted ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                            <CheckCircle2
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>تمت المشاهدة</span>
+                          </span>
+                        ) : (
+                          hasResume &&
+                          progress && (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--theme-card)] px-2 py-0.5 text-[11px] font-bold text-[var(--theme-accent)] tabular-nums">
+                              <Clock className="h-3 w-3" aria-hidden="true" />
                               <span>
-                                {videoQuizCount === 1
-                                  ? 'اختبار وشهادة'
-                                  : `اختبار ${videoQuizCount} أسئلة وشهادة`}
+                                توقف عند{' '}
+                                {formatSecondsMMSS(progress.watchedSeconds)}
                               </span>
                             </span>
-                          </>
+                          )
                         )}
                       </div>
 
-                      <h3 className="font-amiri mt-3 text-2xl font-bold text-[var(--theme-text)]">
+                      {videoQuizCount > 0 && (
+                        <div className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--theme-accent-light)]">
+                          <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {videoQuizCount === 1
+                              ? 'اختبار وشهادة'
+                              : `اختبار ${videoQuizCount} أسئلة وشهادة`}
+                          </span>
+                        </div>
+                      )}
+
+                      <h3 className="font-amiri mt-2.5 text-2xl font-bold text-[var(--theme-text)]">
                         {video.title}
                       </h3>
 
@@ -446,21 +678,48 @@ export default function VideosSection({
                       )}
                     </div>
 
-                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-[var(--theme-accent)]/15 pt-4">
-                      <div className="flex items-center gap-3 text-xs text-[var(--theme-text-muted)] tabular-nums">
-                        <span>{formatArabicDate(video.createdAt)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{video.commentsCount} تعليق</span>
-                      </div>
+                    <div className="mt-5 space-y-3 border-t border-[var(--theme-accent)]/15 pt-4">
+                      {(isCompleted || hasResume) && (
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--theme-bg-secondary)]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isCompleted
+                                ? 'bg-emerald-500'
+                                : 'bg-[var(--theme-accent)]'
+                            }`}
+                            style={{
+                              width: `${isCompleted ? 100 : Math.max(5, resumePct)}%`,
+                            }}
+                          />
+                        </div>
+                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => setActiveVideo(video)}
-                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--theme-cta)] px-4 py-2 text-xs font-bold text-[var(--theme-cta-contrast)] whitespace-nowrap shadow-sm transition-colors hover:bg-[var(--theme-cta-hover)]"
-                      >
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>ابدأ الدرس</span>
-                      </button>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 text-xs text-[var(--theme-text-muted)] tabular-nums">
+                          <span>{formatArabicDate(video.createdAt)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{video.commentsCount} تعليق</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveVideo(video)}
+                          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap shadow-sm transition-colors ${
+                            isCompleted
+                              ? 'border border-emerald-600/35 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-[var(--theme-cta)] text-[var(--theme-cta-contrast)] hover:bg-[var(--theme-cta-hover)]'
+                          }`}
+                        >
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {isCompleted
+                              ? 'إعادة المشاهدة'
+                              : hasResume && progress
+                                ? `استكمال (${formatSecondsMMSS(progress.watchedSeconds)})`
+                                : 'ابدأ الدرس'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </article>
                 );
@@ -508,13 +767,170 @@ export default function VideosSection({
             <div className="overflow-y-auto p-5 sm:p-6">
               <div className="overflow-hidden rounded-xl border border-[var(--theme-accent)]/25 bg-black">
                 <video
+                  ref={videoPlayerRef}
                   key={activeVideo.id}
                   controls
                   playsInline
                   preload="metadata"
                   className="aspect-video w-full bg-black"
                   src={activeVideo.streamUrl}
+                  onLoadedMetadata={(e) => {
+                    const el = e.currentTarget;
+                    const saved = progressMap[activeVideo.id];
+                    if (
+                      saved &&
+                      !saved.completed &&
+                      saved.watchedSeconds >= 5 &&
+                      (!Number.isFinite(el.duration) ||
+                        saved.watchedSeconds < el.duration - 5)
+                    ) {
+                      el.currentTime = saved.watchedSeconds;
+                      lastSavedWatchRef.current = saved.watchedSeconds;
+                      setResumedFromSec(saved.watchedSeconds);
+                    }
+                  }}
+                  onTimeUpdate={(e) => {
+                    const el = e.currentTarget;
+                    const current = Math.floor(el.currentTime || 0);
+                    const duration = Number.isFinite(el.duration)
+                      ? Math.floor(el.duration)
+                      : 0;
+                    if (Math.abs(current - lastSavedWatchRef.current) < 10) {
+                      return;
+                    }
+                    lastSavedWatchRef.current = current;
+                    const pct =
+                      duration > 0
+                        ? Math.min(100, Math.round((current / duration) * 100))
+                        : 0;
+                    const existingCompleted = Boolean(
+                      progressMap[activeVideo.id]?.completed,
+                    );
+                    const autoCompleted =
+                      existingCompleted || (duration > 0 && pct >= 85);
+                    onSaveProgress({
+                      videoId: activeVideo.id,
+                      gradeId: activeVideo.gradeId,
+                      watchedSeconds: current,
+                      durationSeconds: duration,
+                      progressPercent: autoCompleted ? 100 : pct,
+                      completed: autoCompleted,
+                    });
+                  }}
+                  onPause={(e) => {
+                    const el = e.currentTarget;
+                    const current = Math.floor(el.currentTime || 0);
+                    const duration = Number.isFinite(el.duration)
+                      ? Math.floor(el.duration)
+                      : 0;
+                    if (current <= 0) return;
+                    lastSavedWatchRef.current = current;
+                    const pct =
+                      duration > 0
+                        ? Math.min(100, Math.round((current / duration) * 100))
+                        : 0;
+                    const existingCompleted = Boolean(
+                      progressMap[activeVideo.id]?.completed,
+                    );
+                    const autoCompleted =
+                      existingCompleted || (duration > 0 && pct >= 85);
+                    onSaveProgress({
+                      videoId: activeVideo.id,
+                      gradeId: activeVideo.gradeId,
+                      watchedSeconds: current,
+                      durationSeconds: duration,
+                      progressPercent: autoCompleted ? 100 : pct,
+                      completed: autoCompleted,
+                    });
+                  }}
+                  onEnded={(e) => {
+                    const el = e.currentTarget;
+                    const duration = Number.isFinite(el.duration)
+                      ? Math.floor(el.duration)
+                      : 0;
+                    onSaveProgress({
+                      videoId: activeVideo.id,
+                      gradeId: activeVideo.gradeId,
+                      watchedSeconds: duration,
+                      durationSeconds: duration,
+                      progressPercent: 100,
+                      completed: true,
+                    });
+                  }}
                 />
+              </div>
+
+              {/* Resume Playback Banner & Manual "تمت المشاهدة ✓" Toggle */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--theme-accent)]/20 bg-[var(--theme-surface)] px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--theme-text-muted)]">
+                  {resumedFromSec !== null ? (
+                    <>
+                      <Clock
+                        className="h-4 w-4 text-[var(--theme-accent)]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        تم استئناف الفيديو من الدقيقة{' '}
+                        <strong className="text-[var(--theme-text)] tabular-nums">
+                          {formatSecondsMMSS(resumedFromSec)}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (videoPlayerRef.current) {
+                            videoPlayerRef.current.currentTime = 0;
+                          }
+                          setResumedFromSec(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--theme-accent)]/30 px-2 py-0.5 font-semibold text-[var(--theme-accent-light)] hover:bg-[var(--theme-card)]"
+                      >
+                        <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                        <span>من البداية</span>
+                      </button>
+                    </>
+                  ) : (
+                    <span>يُحفظ تقدّمك تلقائياً أثناء المشاهدة لاستكماله لاحقاً.</span>
+                  )}
+                </div>
+
+                {(() => {
+                  const currentProg = progressMap[activeVideo.id];
+                  const isDone = Boolean(currentProg?.completed);
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = videoPlayerRef.current;
+                        const current = el ? Math.floor(el.currentTime || 0) : 0;
+                        const duration =
+                          el && Number.isFinite(el.duration)
+                            ? Math.floor(el.duration)
+                            : currentProg?.durationSeconds || 0;
+                        onSaveProgress({
+                          videoId: activeVideo.id,
+                          gradeId: activeVideo.gradeId,
+                          watchedSeconds: current || currentProg?.watchedSeconds || 0,
+                          durationSeconds: duration,
+                          progressPercent: !isDone
+                            ? 100
+                            : duration > 0
+                              ? Math.min(99, Math.round((current / duration) * 100))
+                              : 0,
+                          completed: !isDone,
+                        });
+                      }}
+                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                        isDone
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                          : 'border border-[var(--theme-accent)]/40 bg-[var(--theme-card)] text-[var(--theme-accent-light)] hover:bg-[var(--theme-accent)] hover:text-[var(--theme-accent-contrast)]'
+                      }`}
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isDone ? 'تمت المشاهدة ✓' : 'تحديد الدرس كمكتمل'}</span>
+                    </button>
+                  );
+                })()}
               </div>
 
               {activeVideo.description && (

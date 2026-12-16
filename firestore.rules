@@ -242,6 +242,38 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidVideoProgress(data, videoId) {
+      return data.keys().hasAll([
+          'videoId', 'gradeId', 'watchedSeconds', 'durationSeconds',
+          'progressPercent', 'completed', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'videoId', 'gradeId', 'watchedSeconds', 'durationSeconds',
+          'progressPercent', 'completed', 'updatedAt'
+        ])
+        && data.videoId == videoId
+        && isValidId(data.videoId)
+        && isValidGradeId(data.gradeId)
+        && data.watchedSeconds is number && data.watchedSeconds >= 0 && data.watchedSeconds <= 86400
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100
+        && data.completed is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll(['id', 'type', 'title', 'body', 'gradeId', 'createdAt'])
+        && data.keys().hasOnly(['id', 'type', 'title', 'body', 'gradeId', 'videoId', 'createdAt'])
+        && data.id == notificationId
+        && isValidId(data.id)
+        && data.type in ['new-lesson', 'announcement']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 500
+        && (data.gradeId == 'all' || isValidGradeId(data.gradeId))
+        && (!('videoId' in data) || (data.videoId is string && data.videoId.size() <= 128))
+        && data.createdAt == request.time;
+    }
+
     // ==================== Collection Rules ====================
 
     match /admins/{userId} {
@@ -266,6 +298,20 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'providerId', 'photoURL', 'preferredTheme', 'lastLoginAt', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(userId);
+
+      match /progress/{videoId} {
+        allow get: if isValidId(userId) && isValidId(videoId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(videoId) && isOwner(userId)
+          && isValidVideoProgress(incoming(), videoId);
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(videoId) && isOwner(userId)
+          && isValidVideoProgress(incoming(), videoId)
+          && incoming().videoId == existing().videoId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'gradeId', 'watchedSeconds', 'durationSeconds', 'progressPercent', 'completed', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(videoId) && (isOwner(userId) || isAdmin());
+      }
     }
 
     match /settings/{settingId} {
@@ -348,6 +394,15 @@ service cloud.firestore {
         && isValidAdminVault(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['teacherName', 'recoveryPassword', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(notificationId)
+        && isValidNotification(incoming(), notificationId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(notificationId);
     }
   }
 }

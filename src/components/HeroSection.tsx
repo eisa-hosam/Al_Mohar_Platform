@@ -38,7 +38,7 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
       id="hero"
       className="relative overflow-hidden border-b border-[var(--theme-accent)]/20 py-12 sm:py-16 lg:py-20"
     >
-      {/* Clear Al-Azhar architectural backdrop blending smoothly into theme background */}
+      {/* Vivid Al-Azhar architectural backdrop blending cleanly at the bottom */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -47,20 +47,13 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
           src={azharHeroBackdrop}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-center opacity-[0.78] contrast-[1.12] saturate-[1.1]"
+          className="h-full w-full object-cover object-center opacity-[0.9] contrast-[1.12] saturate-[1.08]"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, color-mix(in srgb, var(--theme-bg) 16%, transparent) 0%, transparent 32%, transparent 74%, var(--theme-bg) 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(270deg, color-mix(in srgb, var(--theme-bg) 84%, transparent) 0%, color-mix(in srgb, var(--theme-bg) 56%, transparent) 38%, transparent 70%)',
+              'linear-gradient(180deg, color-mix(in srgb, var(--theme-bg) 12%, transparent) 0%, transparent 25%, transparent 72%, var(--theme-bg) 100%)',
           }}
         />
       </div>
@@ -69,7 +62,7 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
       <svg
         aria-hidden="true"
         viewBox="0 0 600 600"
-        className="pointer-events-none absolute -top-28 -left-28 h-[460px] w-[460px] text-[var(--theme-accent)]/[0.18]"
+        className="pointer-events-none absolute -top-28 -left-28 h-[460px] w-[460px] text-[var(--theme-accent)]/[0.2]"
       >
         <g fill="none" stroke="currentColor" strokeWidth="1.4">
           <polygon points="300,30 570,300 300,570 30,300" />
@@ -86,10 +79,38 @@ export default function HeroSection({facebookUrl}: HeroSectionProps) {
         </g>
       </svg>
 
+      {/* Decorative Open-Book & Knowledge Rays Watermark */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 240 180"
+        className="pointer-events-none absolute bottom-10 left-8 hidden h-44 w-56 text-[var(--theme-surface)]/45 drop-shadow-sm lg:block"
+      >
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          {/* Radiant Light Rays above Open Book */}
+          <line x1="120" y1="14" x2="120" y2="38" stroke="var(--theme-cta)" strokeOpacity="0.65" />
+          <line x1="82" y1="24" x2="96" y2="44" stroke="var(--theme-cta)" strokeOpacity="0.55" />
+          <line x1="158" y1="24" x2="144" y2="44" stroke="var(--theme-cta)" strokeOpacity="0.55" />
+          <line x1="56" y1="44" x2="76" y2="58" stroke="var(--theme-cta)" strokeOpacity="0.45" />
+          <line x1="184" y1="44" x2="164" y2="58" stroke="var(--theme-cta)" strokeOpacity="0.45" />
+          {/* Open Book Pages */}
+          <path
+            d="M120 74 C98 58 64 56 32 66 L32 146 C64 136 98 138 120 154 C142 138 176 136 208 146 L208 66 C176 56 142 58 120 74 Z"
+            fill="color-mix(in srgb, var(--theme-surface) 22%, transparent)"
+          />
+          <line x1="120" y1="74" x2="120" y2="154" />
+          <path d="M52 88 C74 82 94 84 106 92" />
+          <path d="M52 106 C74 100 94 102 106 110" />
+          <path d="M52 124 C74 118 94 120 106 128" />
+          <path d="M188 88 C166 82 146 84 134 92" />
+          <path d="M188 106 C166 100 146 102 134 110" />
+          <path d="M188 124 C166 118 146 120 134 128" />
+        </g>
+      </svg>
+
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Editorial Column */}
-          <div className="flex flex-col justify-center lg:col-span-7">
+          {/* Editorial Column inside crisp frosted panel for high contrast */}
+          <div className="flex flex-col justify-center rounded-3xl border border-[var(--theme-accent)]/20 bg-[var(--theme-bg)]/88 p-6 shadow-xl backdrop-blur-md sm:p-8 lg:col-span-7">
             <div className="mb-5 flex flex-wrap items-center gap-4">
               <div className="inline-flex items-center rounded-xl border border-[var(--theme-accent)]/35 bg-[var(--theme-surface)] px-3.5 py-2 shadow-sm">
                 <img

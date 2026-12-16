@@ -1,5 +1,6 @@
 import {
   Award,
+  Bell,
   Check,
   CheckCircle2,
   Copy,
@@ -14,6 +15,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Megaphone,
   MessageCircleQuestion,
   MessageSquare,
   Palette,
@@ -47,6 +49,7 @@ import {
 import {
   ADMIN_EMAIL,
   deleteCommentFromFirestore,
+  deleteNotificationInFirestore,
   deleteReviewFromFirestore,
   deleteVideoFromFirestore,
   fetchAdminReviewsFromFirestore,
@@ -54,9 +57,11 @@ import {
   fetchAllCommentsAcrossVideosForDesigner,
   fetchAllQuizSubmissionsFromFirestore,
   fetchAllUsersForDesigner,
+  fetchNotificationsFromFirestore,
   fetchPublicReviewsFromFirestore,
   fetchTeacherRecoveryFromVaultInFirestore,
   getCurrentUserIdToken,
+  publishNotificationInFirestore,
   saveGlobalThemeToFirestore,
   saveTeacherRecoveryToVaultInFirestore,
   saveVideoToFirestore,
@@ -70,6 +75,7 @@ import {
   DEFAULT_PLATFORM_THEME,
   getVideoQuizQuestions,
   type GoogleUserInfo,
+  type LessonNotification,
   OFFICIAL_PLATFORM_URL,
   type PlatformReview,
   type PlatformTheme,
@@ -88,6 +94,7 @@ import {
 export type DashboardTab =
   | 'site-info'
   | 'videos'
+  | 'notifications'
   | 'inquiries'
   | 'reviews'
   | 'appearance'
@@ -116,6 +123,7 @@ interface TeacherDashboardModalProps {
   onLogout: () => void;
   onVideosChanged: () => void;
   onReviewsChanged: () => void;
+  onNotificationsChanged?: () => void;
 }
 
 interface QuizQuestionDraft {
@@ -291,6 +299,7 @@ export default function TeacherDashboardModal({
   onLogout,
   onVideosChanged,
   onReviewsChanged,
+  onNotificationsChanged,
 }: TeacherDashboardModalProps) {
   const [activeTab, setActiveTab] = useState<DashboardTab>(
     initialTab || (isFirebaseAdmin && !token ? 'site-info' : 'videos'),
@@ -394,6 +403,17 @@ export default function TeacherDashboardModal({
   const [exportingType, setExportingType] = useState<'png' | 'html' | null>(
     null,
   );
+
+  // Teacher Alerts & Notifications Tab State
+  const [dashboardNotifications, setDashboardNotifications] = useState<
+    LessonNotification[]
+  >([]);
+  const [notifTitle, setNotifTitle] = useState('');
+  const [notifBody, setNotifBody] = useState('');
+  const [notifGradeId, setNotifGradeId] = useState<AzharGradeId | 'all'>('all');
+  const [sendingNotif, setSendingNotif] = useState(false);
+  const [notifError, setNotifError] = useState('');
+  const [notifSuccess, setNotifSuccess] = useState('');
 
   const buildAuthHeaders = useCallback(
     async (includeJsonContentType = false): Promise<Record<string, string>> => {
@@ -573,16 +593,47 @@ export default function TeacherDashboardModal({
     }
   }, [isFirebaseAdmin, videos, buildAuthHeaders, onPrintablePasswordChange]);
 
+  const fetchDashboardNotifications = useCallback(async () => {
+    try {
+      const [fsList, srvList] = await Promise.all([
+        fetchNotificationsFromFirestore().catch(() => [] as LessonNotification[]),
+        fetch('/api/notifications')
+          .then((r) => (r.ok ? r.json() : {notifications: []}))
+          .then((d) =>
+            Array.isArray(d.notifications)
+              ? (d.notifications as LessonNotification[])
+              : [],
+          )
+          .catch(() => [] as LessonNotification[]),
+      ]);
+      const map = new Map<string, LessonNotification>();
+      for (const n of [...fsList, ...srvList]) {
+        map.set(n.id, n);
+      }
+      setDashboardNotifications(
+        Array.from(map.values()).sort(
+          (a, b) =>
+            (new Date(b.createdAt).getTime() || 0) -
+            (new Date(a.createdAt).getTime() || 0),
+        ),
+      );
+    } catch {
+      setDashboardNotifications([]);
+    }
+  }, []);
+
   useEffect(() => {
     void fetchAdminInquiries();
     void fetchAdminReviews();
     void fetchQuizSubmissionsData();
     void fetchDesignerOverview();
+    void fetchDashboardNotifications();
   }, [
     fetchAdminInquiries,
     fetchAdminReviews,
     fetchQuizSubmissionsData,
     fetchDesignerOverview,
+    fetchDashboardNotifications,
   ]);
 
   function handleCloseDashboard() {
@@ -738,6 +789,16 @@ export default function TeacherDashboardModal({
                 quizQuestions: quizItems,
                 teacherUid: googleUser.uid,
               });
+              if (data.notification) {
+                await publishNotificationInFirestore({
+                  id: String(data.notification.id || `notif-${data.video.id}`),
+                  type: 'new-lesson',
+                  title: String(data.notification.title || title.trim()),
+                  body: String(data.notification.body || ''),
+                  gradeId,
+                  videoId: data.video.id,
+                });
+              }
             } catch {
               // Video and quiz are already saved automatically on the server
             }
@@ -752,10 +813,12 @@ export default function TeacherDashboardModal({
           if (fileInputRef.current) fileInputRef.current.value = '';
           setUploadSuccess(
             quizItems.length > 0
-              ? `تم رفع الفيديو وحفظ الاختبار (${quizItems.length} أسئلة) تلقائياً بنجاح.`
-              : 'تم رفع الفيديو وحفظه تلقائياً بنجاح.',
+              ? `تم رفع الفيديو وحفظ الاختبار (${quizItems.length} أسئلة) وإرسال إشعار للطلاب تلقائياً.`
+              : 'تم رفع الفيديو وإرسال إشعار للطلاب تلقائياً بنجاح.',
           );
           onVideosChanged();
+          onNotificationsChanged?.();
+          void fetchDashboardNotifications();
         } else {
           setUploadError(data.error || 'تعذر رفع الفيديو.');
         }
@@ -852,6 +915,82 @@ export default function TeacherDashboardModal({
       onVideosChanged();
     } catch {
       // Error logged via handleFirestoreError
+    }
+  }
+
+  async function handleSendAnnouncement(e: FormEvent) {
+    e.preventDefault();
+    setNotifError('');
+    setNotifSuccess('');
+
+    const cleanTitle = notifTitle.trim();
+    const cleanBody = notifBody.trim();
+    if (!cleanTitle || !cleanBody) {
+      setNotifError('يرجى كتابة عنوان التنبيه ونص الرسالة للطلاب.');
+      return;
+    }
+
+    setSendingNotif(true);
+    try {
+      const headers = await buildAuthHeaders(true);
+      let createdNotif: LessonNotification | null = null;
+      if (headers.Authorization) {
+        const res = await fetch('/api/admin/notifications', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            title: cleanTitle,
+            body: cleanBody,
+            gradeId: notifGradeId,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setNotifError(data.error || 'تعذر إرسال التنبيه.');
+          return;
+        }
+        createdNotif = data.notification as LessonNotification;
+      }
+
+      if (isFirebaseAdmin) {
+        const fsId = createdNotif?.id || `notif-${crypto.randomUUID()}`;
+        await publishNotificationInFirestore({
+          id: fsId,
+          type: 'announcement',
+          title: cleanTitle,
+          body: cleanBody,
+          gradeId: notifGradeId,
+        }).catch(() => {});
+      }
+
+      setNotifTitle('');
+      setNotifBody('');
+      setNotifSuccess('تم إرسال الإشعار للطلاب على المنصة والهواتف المفعّلة.');
+      await fetchDashboardNotifications();
+      onNotificationsChanged?.();
+    } catch {
+      setNotifError('تعذر الاتصال بالخادم لإرسال التنبيه.');
+    } finally {
+      setSendingNotif(false);
+    }
+  }
+
+  async function handleDeleteDashboardNotification(notifId: string) {
+    try {
+      const headers = await buildAuthHeaders();
+      if (headers.Authorization) {
+        await fetch(`/api/admin/notifications/${notifId}`, {
+          method: 'DELETE',
+          headers,
+        }).catch(() => {});
+      }
+      if (isFirebaseAdmin) {
+        await deleteNotificationInFirestore(notifId).catch(() => {});
+      }
+      setDashboardNotifications((prev) => prev.filter((n) => n.id !== notifId));
+      onNotificationsChanged?.();
+    } catch {
+      // Ignore cleanup error
     }
   }
 
@@ -1246,6 +1385,21 @@ export default function TeacherDashboardModal({
             <Film className="h-4 w-4" aria-hidden="true" />
             <span className="tabular-nums">
               الفيديوهات والاختبارات ({videos.length})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('notifications')}
+            className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-xl px-4 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+              activeTab === 'notifications'
+                ? 'bg-[var(--theme-accent)] text-[var(--theme-accent-contrast)]'
+                : 'bg-[var(--theme-surface)] text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+            }`}
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            <span className="tabular-nums">
+              تنبيهات الطلاب ({dashboardNotifications.length})
             </span>
           </button>
 
@@ -2528,6 +2682,172 @@ export default function TeacherDashboardModal({
                               : `النتيجة: ${sub.score} / ${sub.totalQuestions}`}
                           </span>
                         </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==================== TAB: TEACHER NOTIFICATIONS & ALERTS ==================== */}
+          {activeTab === 'notifications' && (
+            <div className="grid gap-8 lg:grid-cols-12">
+              <div className="rounded-2xl border border-[var(--theme-accent)]/30 bg-[var(--theme-surface)] p-6 lg:col-span-5">
+                <div className="flex items-center gap-2.5 text-[var(--theme-accent-light)]">
+                  <Megaphone className="h-5 w-5" aria-hidden="true" />
+                  <h3 className="font-amiri text-2xl font-bold text-[var(--theme-text)]">
+                    إرسال تنبيه أو تذكير للطلاب
+                  </h3>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--theme-text-muted)]">
+                  يصل التنبيه فوراً في جرس المنصة وعلى هواتف الطلاب المشتركين
+                  في إشعارات التطبيق (مع العلم أن رفع أي درس جديد يرسل إشعاراً
+                  تلقائياً).
+                </p>
+
+                <form onSubmit={handleSendAnnouncement} className="mt-5 space-y-4">
+                  <div>
+                    <label
+                      htmlFor="notif-grade-select"
+                      className="mb-1.5 block text-xs font-semibold text-[var(--theme-text-muted)]"
+                    >
+                      الصف الأزهري المستهدف
+                    </label>
+                    <select
+                      id="notif-grade-select"
+                      value={notifGradeId}
+                      onChange={(e) =>
+                        setNotifGradeId(e.target.value as AzharGradeId | 'all')
+                      }
+                      className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2.5 text-sm text-[var(--theme-text)] focus:border-[var(--theme-accent)] focus:outline-none"
+                    >
+                      <option value="all">جميع الصفوف الأزهرية</option>
+                      {AZHAR_GRADES.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="notif-title-input"
+                      className="mb-1.5 block text-xs font-semibold text-[var(--theme-text-muted)]"
+                    >
+                      عنوان التنبيه
+                    </label>
+                    <input
+                      id="notif-title-input"
+                      type="text"
+                      value={notifTitle}
+                      onChange={(e) => setNotifTitle(e.target.value)}
+                      placeholder="مثال: موعد مراجعة النحو الليلة"
+                      maxLength={150}
+                      className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2.5 text-sm text-[var(--theme-text)] focus:border-[var(--theme-accent)] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="notif-body-input"
+                      className="mb-1.5 block text-xs font-semibold text-[var(--theme-text-muted)]"
+                    >
+                      نص الرسالة للطلاب
+                    </label>
+                    <textarea
+                      id="notif-body-input"
+                      rows={3}
+                      value={notifBody}
+                      onChange={(e) => setNotifBody(e.target.value)}
+                      placeholder="مثال: تم تجهيز مراجعة ليلة الامتحان، يرجى حل أسئلة الدرس الجديد."
+                      maxLength={500}
+                      className="w-full rounded-xl border border-[var(--theme-accent)]/30 bg-[var(--theme-bg)] px-3.5 py-2.5 text-sm text-[var(--theme-text)] focus:border-[var(--theme-accent)] focus:outline-none"
+                    />
+                  </div>
+
+                  {notifError && (
+                    <p className="text-xs text-[var(--theme-danger)]">
+                      {notifError}
+                    </p>
+                  )}
+                  {notifSuccess && (
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--theme-accent)]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{notifSuccess}</span>
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={sendingNotif}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--theme-cta)] px-5 py-2.5 text-sm font-bold text-[var(--theme-cta-contrast)] shadow-sm transition-colors hover:bg-[var(--theme-cta-hover)] disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {sendingNotif ? 'جارٍ الإرسال...' : 'إرسال التنبيه الآن'}
+                    </span>
+                  </button>
+                </form>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--theme-accent)]/25 bg-[var(--theme-surface)] p-6 lg:col-span-7">
+                <h3 className="font-amiri text-2xl font-bold text-[var(--theme-text)]">
+                  سجل الإشعارات المرسلة ({dashboardNotifications.length})
+                </h3>
+                <p className="mt-1 text-xs text-[var(--theme-text-muted)]">
+                  تشمل إشعارات الدروس الجديدة التلقائية والتنبيهات المخصصة.
+                </p>
+
+                <div className="mt-5 max-h-[420px] space-y-3 overflow-y-auto">
+                  {dashboardNotifications.length === 0 ? (
+                    <div className="rounded-xl border border-[var(--theme-accent)]/15 bg-[var(--theme-bg)] p-8 text-center text-xs text-[var(--theme-text-muted)]">
+                      لم تُرسل أي تنبيهات بعد.
+                    </div>
+                  ) : (
+                    dashboardNotifications.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-start justify-between gap-3 rounded-xl border border-[var(--theme-accent)]/20 bg-[var(--theme-bg)] p-4"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="font-bold text-[var(--theme-accent)]">
+                              {item.gradeId === 'all'
+                                ? 'جميع الصفوف'
+                                : getGradeTitle(item.gradeId)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[var(--theme-text-muted)]">
+                              {item.type === 'new-lesson'
+                                ? 'درس جديد (تلقائي)'
+                                : 'تنبيه معلم'}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[var(--theme-text-muted)] tabular-nums">
+                              {formatArabicDate(item.createdAt)}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-[var(--theme-text)]">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[var(--theme-text-muted)]">
+                            {item.body}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDeleteDashboardNotification(item.id)
+                          }
+                          aria-label="حذف الإشعار"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--theme-danger)]/35 px-2.5 py-1 text-xs font-semibold text-[var(--theme-danger)] hover:bg-[var(--theme-danger)]/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>حذف</span>
+                        </button>
                       </div>
                     ))
                   )}

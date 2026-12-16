@@ -39,6 +39,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 import {
   type AzharGradeId,
   DEFAULT_PLATFORM_THEME,
+  type LessonNotification,
   type PlatformReview,
   type PlatformTheme,
   type QuizQuestionItem,
@@ -49,6 +50,7 @@ import {
   type UserAccountRecord,
   type VideoComment,
   type VideoItem,
+  type VideoProgressRecord,
 } from './types';
 
 export const ADMIN_EMAIL = 'eh1329706@gmail.com';
@@ -1087,4 +1089,134 @@ export async function fetchAllCommentsAcrossVideosForDesigner(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
+}
+
+// ==================== Student Lesson Watch Progress ====================
+
+export async function fetchStudentProgressFromFirestore(
+  userUid: string,
+): Promise<VideoProgressRecord[]> {
+  const path = `users/${userUid}/progress`;
+  try {
+    const q = query(collection(db, 'users', userUid, 'progress'), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        videoId: String(d.videoId || docSnap.id),
+        gradeId: d.gradeId as AzharGradeId,
+        watchedSeconds: Math.max(0, Number(d.watchedSeconds || 0)),
+        durationSeconds: Math.max(0, Number(d.durationSeconds || 0)),
+        progressPercent: Math.min(
+          100,
+          Math.max(0, Math.round(Number(d.progressPercent || 0))),
+        ),
+        completed: Boolean(d.completed),
+        updatedAt: timestampToIso(d.updatedAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveStudentProgressInFirestore(
+  userUid: string,
+  progress: Omit<VideoProgressRecord, 'updatedAt'>,
+): Promise<void> {
+  const safeVideoId = sanitizeId(progress.videoId);
+  const path = `users/${userUid}/progress/${safeVideoId}`;
+  const watchedSeconds = Math.min(
+    86400,
+    Math.max(0, Math.round(Number(progress.watchedSeconds || 0))),
+  );
+  const durationSeconds = Math.min(
+    86400,
+    Math.max(0, Math.round(Number(progress.durationSeconds || 0))),
+  );
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round(Number(progress.progressPercent || 0))),
+  );
+
+  try {
+    await setDoc(doc(db, 'users', userUid, 'progress', safeVideoId), {
+      videoId: safeVideoId,
+      gradeId: progress.gradeId,
+      watchedSeconds,
+      durationSeconds,
+      progressPercent,
+      completed: Boolean(progress.completed),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ==================== New Lesson & Announcement Notifications ====================
+
+export async function fetchNotificationsFromFirestore(): Promise<
+  LessonNotification[]
+> {
+  const path = 'notifications';
+  try {
+    const q = query(
+      collection(db, 'notifications'),
+      orderBy('createdAt', 'desc'),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        id: docSnap.id,
+        type: d.type === 'announcement' ? 'announcement' : 'new-lesson',
+        title: String(d.title || ''),
+        body: String(d.body || ''),
+        gradeId: (d.gradeId || 'all') as AzharGradeId | 'all',
+        videoId: d.videoId ? String(d.videoId) : undefined,
+        createdAt: timestampToIso(d.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function publishNotificationInFirestore(input: {
+  id: string;
+  type: 'new-lesson' | 'announcement';
+  title: string;
+  body: string;
+  gradeId: AzharGradeId | 'all';
+  videoId?: string;
+}): Promise<void> {
+  const safeId = sanitizeId(input.id);
+  const path = `notifications/${safeId}`;
+  try {
+    await setDoc(doc(db, 'notifications', safeId), {
+      id: safeId,
+      type: input.type,
+      title: input.title.trim().slice(0, 150) || 'تنبيه جديد',
+      body: input.body.trim().slice(0, 500) || 'تم تحديث المنصة.',
+      gradeId: input.gradeId,
+      ...(input.videoId ? {videoId: sanitizeId(input.videoId)} : {}),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteNotificationInFirestore(
+  notificationId: string,
+): Promise<void> {
+  const safeId = sanitizeId(notificationId);
+  const path = `notifications/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'notifications', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
 }

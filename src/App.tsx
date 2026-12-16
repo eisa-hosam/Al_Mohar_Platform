@@ -1,10 +1,13 @@
-import {useCallback, useEffect, useState} from 'react';
+import {BellRing, X} from 'lucide-react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import AskTeacherSection from './components/AskTeacherSection';
 import AuthModal from './components/AuthModal';
 import Footer from './components/Footer';
 import GradesSection from './components/GradesSection';
 import HeroSection from './components/HeroSection';
 import Navbar from './components/Navbar';
+import NotificationsPanel from './components/NotificationsPanel';
+import OfflineIndicator from './components/OfflineIndicator';
 import PrintableCertificateSheet from './components/PrintableCertificateSheet';
 import PrintableCredentialSheet from './components/PrintableCredentialSheet';
 import ReviewsSection from './components/ReviewsSection';
@@ -17,10 +20,14 @@ import VideosSection from './components/VideosSection';
 import {
   completeRedirectSignIn,
   fetchGlobalThemeFromFirestore,
+  fetchNotificationsFromFirestore,
   fetchPublicReviewsFromFirestore,
+  fetchStudentProgressFromFirestore,
   fetchVideosFromFirestore,
+  getCurrentUserIdToken,
   isFirebaseAdminUser,
   saveStudentPreferredTheme,
+  saveStudentProgressInFirestore,
   signOutGoogle,
   subscribeToAuth,
   syncUserProfileAndGetTheme,
@@ -30,16 +37,25 @@ import {
   type AzharGradeId,
   DEFAULT_PLATFORM_THEME,
   type GoogleUserInfo,
+  type LessonNotification,
   type PlatformTheme,
   type ReviewsSummary,
   type StudentCertificate,
   type VideoItem,
+  type VideoProgressRecord,
 } from './types';
 
 const FACEBOOK_URL =
   'https://www.facebook.com/mhmd.almhr.51918?locale=ar_AR';
 
 const STUDENT_THEME_STORAGE = 'almohr_student_theme_v1';
+const STUDENT_SESSION_STORAGE = 'almohr_student_session_v1';
+const STUDENT_PROGRESS_STORAGE = 'almohr_student_progress_v1';
+const DEVICE_KEY_STORAGE = 'almohr_device_progress_key_v1';
+const NOTIF_READ_STORAGE = 'almohr_notif_read_ids_v1';
+const NOTIF_GRADE_PREF_STORAGE = 'almohr_notif_grade_pref_v1';
+const NOTIF_PUSH_OPT_IN_STORAGE = 'almohr_notif_push_opt_in_v1';
+const NOTIF_SEEN_IDS_STORAGE = 'almohr_notif_seen_ids_v1';
 
 const EMPTY_REVIEWS: ReviewsSummary = {
   reviews: [],
@@ -73,14 +89,133 @@ function readLocalStudentTheme(): PlatformTheme | null {
   }
 }
 
+function getOrCreateDeviceKey(): string {
+  try {
+    let key = localStorage.getItem(DEVICE_KEY_STORAGE) || '';
+    if (key.length >= 16) return key;
+    key =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `dev_${Date.now()}_${Math.random().toString(36).slice(2, 14)}`;
+    localStorage.setItem(DEVICE_KEY_STORAGE, key);
+    return key;
+  } catch {
+    return 'local_device_key_fallback_001';
+  }
+}
+
+function readLocalProgressMap(): Record<string, VideoProgressRecord> {
+  try {
+    const raw = localStorage.getItem(STUDENT_PROGRESS_STORAGE);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Record<string, VideoProgressRecord>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function readLocalStringArray(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function dispatchBrowserPushNotification(
+  title: string,
+  body: string,
+  tag?: string,
+): Promise<void> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && 'showNotification' in reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/pwa-192x192.png',
+          badge: '/pwa-192x192.png',
+          dir: 'rtl',
+          lang: 'ar',
+          tag: tag || 'almohr-alert',
+        });
+        return;
+      }
+    }
+    new Notification(title, {
+      body,
+      icon: '/pwa-192x192.png',
+      dir: 'rtl',
+      lang: 'ar',
+      tag: tag || 'almohr-alert',
+    });
+  } catch {
+    // Ignore browser notification restrictions
+  }
+}
+
 export default function App() {
   const [selectedGrade, setSelectedGrade] = useState<AzharGradeId | 'all'>(
     'all',
   );
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [videosLoading, setVideosLoading] = useState(true);
+  const [requestedVideoId, setRequestedVideoId] = useState<string | null>(null);
   const [reviewsSummary, setReviewsSummary] =
     useState<ReviewsSummary>(EMPTY_REVIEWS);
+
+  // Student Watch Progress State (#3)
+  const [progressMap, setProgressMap] = useState<
+    Record<string, VideoProgressRecord>
+  >(() => readLocalProgressMap());
+
+  // New Lesson & Mobile Notifications State (#5)
+  const [notifications, setNotifications] = useState<LessonNotification[]>([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(() =>
+    readLocalStringArray(NOTIF_READ_STORAGE),
+  );
+  const [notifGradePref, setNotifGradePref] = useState<AzharGradeId | 'all'>(
+    () => {
+      try {
+        return (
+          (localStorage.getItem(NOTIF_GRADE_PREF_STORAGE) as
+            | AzharGradeId
+            | 'all') || 'all'
+        );
+      } catch {
+        return 'all';
+      }
+    },
+  );
+  const [pushEnabled, setPushEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(NOTIF_PUSH_OPT_IN_STORAGE) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [permissionState, setPermissionState] = useState<
+    NotificationPermission | 'unsupported'
+  >(() =>
+    typeof window !== 'undefined' && 'Notification' in window
+      ? Notification.permission
+      : 'unsupported',
+  );
+  const [liveToastNotif, setLiveToastNotif] =
+    useState<LessonNotification | null>(null);
+  const seenNotifIdsRef = useRef<Set<string>>(
+    new Set(readLocalStringArray(NOTIF_SEEN_IDS_STORAGE)),
+  );
+  const initialNotifLoadDoneRef = useRef(false);
 
   // Global theme + student's personal chosen theme
   const [globalTheme, setGlobalTheme] = useState<PlatformTheme>(
@@ -91,10 +226,15 @@ export default function App() {
   );
   const [studentThemeOpen, setStudentThemeOpen] = useState(false);
 
-  // Multi-provider Auth state (Google, Facebook, Email/Password)
+  // Multi-provider Auth state (Google, Facebook, Email/Password + Server fallback)
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [googleUser, setGoogleUser] = useState<GoogleUserInfo | null>(null);
+  const [serverStudentUser, setServerStudentUser] =
+    useState<GoogleUserInfo | null>(null);
+  const [studentToken, setStudentToken] = useState<string | null>(null);
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
+
+  const activeUser = googleUser || serverStudentUser;
 
   // Teacher auth token & session password held strictly in React state
   const [teacherToken, setTeacherToken] = useState<string | null>(null);
@@ -164,6 +304,136 @@ export default function App() {
     });
     return unsubscribe;
   }, []);
+
+  // Restore server-backed student session (used seamlessly on external domains)
+  useEffect(() => {
+    let savedToken = '';
+    try {
+      savedToken = localStorage.getItem(STUDENT_SESSION_STORAGE) || '';
+    } catch {
+      savedToken = '';
+    }
+    if (!savedToken) return;
+
+    fetch('/api/student/me', {
+      headers: {Authorization: `Bearer ${savedToken}`},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.authenticated && data?.user) {
+          setStudentToken(savedToken);
+          setServerStudentUser(data.user as GoogleUserInfo);
+        } else {
+          try {
+            localStorage.removeItem(STUDENT_SESSION_STORAGE);
+          } catch {
+            // Ignore storage error
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Load synced student progress from Firestore & Express server
+  useEffect(() => {
+    let cancelled = false;
+    async function syncProgress() {
+      const deviceKey = getOrCreateDeviceKey();
+      const idToken = googleUser ? await getCurrentUserIdToken() : null;
+      const authToken = studentToken || idToken || '';
+      const [firestoreList, serverList] = await Promise.all([
+        googleUser
+          ? fetchStudentProgressFromFirestore(googleUser.uid).catch(
+              () => [] as VideoProgressRecord[],
+            )
+          : Promise.resolve([] as VideoProgressRecord[]),
+        fetch('/api/progress', {
+          headers: {
+            'X-Student-Key': deviceKey,
+            ...(authToken ? {Authorization: `Bearer ${authToken}`} : {}),
+          },
+        })
+          .then((r) => (r.ok ? r.json() : {progress: []}))
+          .then((d) =>
+            Array.isArray(d.progress)
+              ? (d.progress as VideoProgressRecord[])
+              : [],
+          )
+          .catch(() => [] as VideoProgressRecord[]),
+      ]);
+
+      if (cancelled) return;
+      if (firestoreList.length === 0 && serverList.length === 0) return;
+
+      setProgressMap((prev) => {
+        const next: Record<string, VideoProgressRecord> = {...prev};
+        for (const rec of [...serverList, ...firestoreList]) {
+          if (!rec || !rec.videoId) continue;
+          const existing = next[rec.videoId];
+          if (!existing) {
+            next[rec.videoId] = rec;
+          } else {
+            const tNew = new Date(rec.updatedAt).getTime() || 0;
+            const tOld = new Date(existing.updatedAt).getTime() || 0;
+            next[rec.videoId] = {
+              ...(tNew >= tOld ? rec : existing),
+              completed: Boolean(existing.completed || rec.completed),
+            };
+          }
+        }
+        try {
+          localStorage.setItem(STUDENT_PROGRESS_STORAGE, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+    }
+    void syncProgress();
+    return () => {
+      cancelled = true;
+    };
+  }, [googleUser, studentToken]);
+
+  const handleSaveProgress = useCallback(
+    (input: Omit<VideoProgressRecord, 'updatedAt'>) => {
+      const record: VideoProgressRecord = {
+        ...input,
+        updatedAt: new Date().toISOString(),
+      };
+      setProgressMap((prev) => {
+        const next = {...prev, [input.videoId]: record};
+        try {
+          localStorage.setItem(STUDENT_PROGRESS_STORAGE, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+
+      const deviceKey = getOrCreateDeviceKey();
+      void (async () => {
+        const idToken = googleUser ? await getCurrentUserIdToken() : null;
+        const authToken = studentToken || idToken || '';
+        fetch('/api/progress', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Student-Key': deviceKey,
+            ...(authToken ? {Authorization: `Bearer ${authToken}`} : {}),
+          },
+          body: JSON.stringify(input),
+        }).catch(() => {});
+
+        if (googleUser) {
+          saveStudentProgressInFirestore(googleUser.uid, input).catch(
+            () => {},
+          );
+        }
+      })();
+    },
+    [googleUser, studentToken],
+  );
 
   const loadGlobalTheme = useCallback(async () => {
     try {
@@ -258,10 +528,155 @@ export default function App() {
     }
   }, []);
 
+  const handleIncomingLiveNotification = useCallback(
+    (incoming: LessonNotification, showVisualAlert: boolean) => {
+      const matchesGrade =
+        notifGradePref === 'all' ||
+        incoming.gradeId === 'all' ||
+        incoming.gradeId === notifGradePref;
+
+      const alreadySeen = seenNotifIdsRef.current.has(incoming.id);
+      if (!alreadySeen) {
+        seenNotifIdsRef.current.add(incoming.id);
+        try {
+          localStorage.setItem(
+            NOTIF_SEEN_IDS_STORAGE,
+            JSON.stringify(Array.from(seenNotifIdsRef.current).slice(-100)),
+          );
+        } catch {
+          // Ignore storage error
+        }
+
+        if (showVisualAlert && matchesGrade) {
+          setLiveToastNotif(incoming);
+          if (pushEnabled) {
+            void dispatchBrowserPushNotification(
+              incoming.title,
+              incoming.body,
+              incoming.id,
+            );
+          }
+        }
+      }
+
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        return [incoming, ...prev].slice(0, 30);
+      });
+    },
+    [notifGradePref, pushEnabled],
+  );
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const [fsList, srvList] = await Promise.all([
+        fetchNotificationsFromFirestore().catch(() => [] as LessonNotification[]),
+        fetch('/api/notifications')
+          .then((r) => (r.ok ? r.json() : {notifications: []}))
+          .then((d) =>
+            Array.isArray(d.notifications)
+              ? (d.notifications as LessonNotification[])
+              : [],
+          )
+          .catch(() => [] as LessonNotification[]),
+      ]);
+
+      const map = new Map<string, LessonNotification>();
+      for (const n of [...fsList, ...srvList]) {
+        if (n && n.id) map.set(n.id, n);
+      }
+      const sorted = Array.from(map.values())
+        .sort(
+          (a, b) =>
+            (new Date(b.createdAt).getTime() || 0) -
+            (new Date(a.createdAt).getTime() || 0),
+        )
+        .slice(0, 30);
+
+      // Notify on unseen recent alerts once baseline has been captured
+      const hadSeenBefore = seenNotifIdsRef.current.size > 0;
+      if (hadSeenBefore || initialNotifLoadDoneRef.current) {
+        const unseenNewest = sorted.find(
+          (n) => !seenNotifIdsRef.current.has(n.id),
+        );
+        if (unseenNewest) {
+          const matchesGrade =
+            notifGradePref === 'all' ||
+            unseenNewest.gradeId === 'all' ||
+            unseenNewest.gradeId === notifGradePref;
+          if (matchesGrade && pushEnabled) {
+            void dispatchBrowserPushNotification(
+              unseenNewest.title,
+              unseenNewest.body,
+              unseenNewest.id,
+            );
+          }
+        }
+      }
+
+      for (const n of sorted) {
+        seenNotifIdsRef.current.add(n.id);
+      }
+      try {
+        localStorage.setItem(
+          NOTIF_SEEN_IDS_STORAGE,
+          JSON.stringify(Array.from(seenNotifIdsRef.current).slice(-100)),
+        );
+      } catch {
+        // Ignore storage error
+      }
+      initialNotifLoadDoneRef.current = true;
+      setNotifications(sorted);
+    } catch {
+      // Keep current notifications
+    }
+  }, [notifGradePref, pushEnabled]);
+
   const loadReviews = useCallback(async () => {
     try {
-      const summary = await fetchPublicReviewsFromFirestore();
-      setReviewsSummary(summary);
+      const [firestoreSummary, serverSummary] = await Promise.all([
+        fetchPublicReviewsFromFirestore().catch(() => EMPTY_REVIEWS),
+        fetch('/api/reviews')
+          .then((r) => (r.ok ? r.json() : EMPTY_REVIEWS))
+          .catch(() => EMPTY_REVIEWS),
+      ]);
+
+      const mergedMap = new Map<string, ReviewsSummary['reviews'][number]>();
+      for (const r of firestoreSummary.reviews || []) {
+        mergedMap.set(r.id, r);
+      }
+      for (const r of serverSummary.reviews || []) {
+        if (!mergedMap.has(r.id)) {
+          mergedMap.set(r.id, r);
+        }
+      }
+      const reviews = Array.from(mergedMap.values()).sort(
+        (a, b) =>
+          (new Date(b.createdAt).getTime() || 0) -
+          (new Date(a.createdAt).getTime() || 0),
+      );
+      const distribution: Record<1 | 2 | 3 | 4 | 5, number> = {
+        1: 0,
+        2: 0,
+        3: 0,
+        4: 0,
+        5: 0,
+      };
+      let sum = 0;
+      for (const r of reviews) {
+        const star = Math.min(5, Math.max(1, Math.round(r.rating))) as
+          | 1
+          | 2
+          | 3
+          | 4
+          | 5;
+        distribution[star] += 1;
+        sum += star;
+      }
+      const totalCount = reviews.length;
+      const averageRating =
+        totalCount > 0 ? Math.round((sum / totalCount) * 10) / 10 : 0;
+      setReviewsSummary({reviews, averageRating, totalCount, distribution});
     } catch {
       // Keep current summary
     }
@@ -271,14 +686,141 @@ export default function App() {
     loadGlobalTheme();
     loadVideos();
     loadReviews();
-  }, [loadGlobalTheme, loadVideos, loadReviews]);
+    loadNotifications();
+  }, [loadGlobalTheme, loadVideos, loadReviews, loadNotifications]);
+
+  // Subscribe to real-time SSE notifications from server
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      return;
+    }
+    const source = new EventSource('/api/notifications/stream');
+    const onNotif = (evt: MessageEvent) => {
+      try {
+        const notif = JSON.parse(evt.data) as LessonNotification;
+        if (notif && notif.id) {
+          handleIncomingLiveNotification(notif, true);
+          if (notif.type === 'new-lesson') {
+            void loadVideos();
+          }
+        }
+      } catch {
+        // Ignore malformed SSE event
+      }
+    };
+    source.addEventListener('notification', onNotif as EventListener);
+    return () => {
+      source.removeEventListener('notification', onNotif as EventListener);
+      source.close();
+    };
+  }, [handleIncomingLiveNotification, loadVideos]);
+
+  const unreadNotificationsCount = useMemo(() => {
+    const readSet = new Set(readNotifIds);
+    return notifications.filter((n) => {
+      if (readSet.has(n.id)) return false;
+      return (
+        notifGradePref === 'all' ||
+        n.gradeId === 'all' ||
+        n.gradeId === notifGradePref
+      );
+    }).length;
+  }, [notifications, readNotifIds, notifGradePref]);
+
+  function markNotifsRead(ids: string[]) {
+    setReadNotifIds((prev) => {
+      const next = Array.from(new Set([...prev, ...ids])).slice(-150);
+      try {
+        localStorage.setItem(NOTIF_READ_STORAGE, JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  }
+
+  async function handleEnablePushNotifications() {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setPermissionState('unsupported');
+      return;
+    }
+    const result = await Notification.requestPermission();
+    setPermissionState(result);
+    if (result === 'granted') {
+      setPushEnabled(true);
+      try {
+        localStorage.setItem(NOTIF_PUSH_OPT_IN_STORAGE, 'true');
+      } catch {
+        // Ignore storage error
+      }
+      await dispatchBrowserPushNotification(
+        'تم تفعيل تنبيهات منصة المهر',
+        'سيصلك إشعار فوري على جهازك عند إضافة أي درس جديد للأزهر الشريف.',
+        'almohr-welcome-push',
+      );
+    }
+  }
+
+  function handleTogglePushEnabled() {
+    setPushEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(NOTIF_PUSH_OPT_IN_STORAGE, String(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  }
+
+  function handleChangeNotifGradePref(grade: AzharGradeId | 'all') {
+    setNotifGradePref(grade);
+    try {
+      localStorage.setItem(NOTIF_GRADE_PREF_STORAGE, grade);
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  function handleSelectNotification(notif: LessonNotification) {
+    markNotifsRead([notif.id]);
+    setNotificationsOpen(false);
+    setLiveToastNotif(null);
+    if (notif.gradeId !== 'all') {
+      setSelectedGrade(notif.gradeId);
+    }
+    if (notif.videoId) {
+      setRequestedVideoId(notif.videoId);
+    }
+    const el = document.getElementById('videos');
+    if (el) {
+      el.scrollIntoView({behavior: 'smooth'});
+    }
+  }
 
   async function handleOpenAuthModal() {
     setAuthModalOpen(true);
   }
 
+  function handleServerAuthSuccess(user: GoogleUserInfo, token: string) {
+    setServerStudentUser(user);
+    setStudentToken(token);
+    try {
+      localStorage.setItem(STUDENT_SESSION_STORAGE, token);
+    } catch {
+      // Ignore storage error
+    }
+  }
+
   async function handleGoogleSignOut() {
     await signOutGoogle();
+    setServerStudentUser(null);
+    setStudentToken(null);
+    try {
+      localStorage.removeItem(STUDENT_SESSION_STORAGE);
+    } catch {
+      // Ignore storage error
+    }
     if (!teacherToken) {
       setDashboardOpen(false);
     }
@@ -368,11 +910,18 @@ export default function App() {
     <>
       <div className="azhar-geometric-bg no-print min-h-screen text-[var(--theme-text)]">
         <Navbar
-          googleUser={googleUser}
+          googleUser={activeUser}
           isFirebaseAdmin={isFirebaseAdmin}
           onOpenAuth={() => setAuthModalOpen(true)}
           onGoogleSignOut={handleGoogleSignOut}
           onOpenStudentTheme={() => setStudentThemeOpen(true)}
+          unreadNotificationsCount={unreadNotificationsCount}
+          onOpenNotifications={() => {
+            if (typeof window !== 'undefined' && 'Notification' in window) {
+              setPermissionState(Notification.permission);
+            }
+            setNotificationsOpen(true);
+          }}
           isTeacherAuthenticated={Boolean(teacherToken)}
           onOpenTeacherLogin={() => setLoginModalOpen(true)}
           onOpenDashboard={() => {
@@ -392,6 +941,7 @@ export default function App() {
             selectedGrade={selectedGrade}
             onSelectGrade={handleSelectGradeFromCard}
             videos={videos}
+            progressMap={progressMap}
           />
 
           <VideosSection
@@ -399,9 +949,14 @@ export default function App() {
             loading={videosLoading}
             selectedGrade={selectedGrade}
             onChangeGrade={setSelectedGrade}
-            googleUser={googleUser}
+            googleUser={activeUser}
             isFirebaseAdmin={isFirebaseAdmin}
             teacherToken={teacherToken}
+            studentToken={studentToken}
+            progressMap={progressMap}
+            onSaveProgress={handleSaveProgress}
+            requestedVideoId={requestedVideoId}
+            onClearRequestedVideo={() => setRequestedVideoId(null)}
             onGoogleSignIn={handleOpenAuthModal}
             onPrintCertificate={handlePrintCertificate}
             onRefreshVideos={loadVideos}
@@ -411,7 +966,7 @@ export default function App() {
 
           <ReviewsSection
             summary={reviewsSummary}
-            googleUser={googleUser}
+            googleUser={activeUser}
             onGoogleSignIn={handleOpenAuthModal}
             onReviewSubmitted={loadReviews}
           />
@@ -419,8 +974,29 @@ export default function App() {
 
         <Footer facebookUrl={FACEBOOK_URL} />
 
+        {notificationsOpen && (
+          <NotificationsPanel
+            notifications={notifications}
+            readIds={readNotifIds}
+            preferredGrade={notifGradePref}
+            pushEnabled={pushEnabled}
+            permissionState={permissionState}
+            onChangePreferredGrade={handleChangeNotifGradePref}
+            onEnablePush={handleEnablePushNotifications}
+            onTogglePushEnabled={handleTogglePushEnabled}
+            onMarkAllRead={() =>
+              markNotifsRead(notifications.map((n) => n.id))
+            }
+            onSelectNotification={handleSelectNotification}
+            onClose={() => setNotificationsOpen(false)}
+          />
+        )}
+
         {authModalOpen && (
-          <AuthModal onClose={() => setAuthModalOpen(false)} />
+          <AuthModal
+            onClose={() => setAuthModalOpen(false)}
+            onServerAuthSuccess={handleServerAuthSuccess}
+          />
         )}
 
         {studentThemeOpen && (
@@ -450,7 +1026,7 @@ export default function App() {
             token={teacherToken}
             teacherName={teacherName}
             sessionPassword={sessionPassword}
-            googleUser={googleUser}
+            googleUser={activeUser}
             isFirebaseAdmin={isFirebaseAdmin}
             initialTab={dashboardInitialTab}
             onTeacherSessionUnlocked={handleTeacherSessionUnlocked}
@@ -476,6 +1052,7 @@ export default function App() {
             onLogout={handleTeacherLogout}
             onVideosChanged={loadVideos}
             onReviewsChanged={loadReviews}
+            onNotificationsChanged={() => void loadNotifications()}
           />
         )}
       </div>
@@ -490,6 +1067,44 @@ export default function App() {
           />
         )
       )}
+
+      {/* Live In-App New Lesson / Announcement Toast */}
+      {liveToastNotif && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-[var(--theme-accent)]/40 bg-[var(--theme-surface)] p-4 shadow-2xl"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--theme-cta)] text-[var(--theme-cta-contrast)]">
+            <BellRing className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <button
+            type="button"
+            onClick={() => handleSelectNotification(liveToastNotif)}
+            className="min-w-0 flex-1 text-right"
+          >
+            <p className="text-xs font-bold text-[var(--theme-accent)]">
+              تنبيه جديد من منصة المهر
+            </p>
+            <p className="mt-0.5 truncate text-sm font-bold text-[var(--theme-text)]">
+              {liveToastNotif.title}
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-xs text-[var(--theme-text-muted)]">
+              {liveToastNotif.body}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLiveToastNotif(null)}
+            aria-label="إغلاق الإشعار"
+            className="rounded-lg p-1 text-[var(--theme-text-muted)] hover:bg-[var(--theme-card)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <OfflineIndicator />
     </>
   );
 }

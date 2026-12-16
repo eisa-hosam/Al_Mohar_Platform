@@ -463,6 +463,88 @@
         }
       },
       "required": ["teacherName", "recoveryPassword", "updatedAt"]
+    },
+    "VideoProgress": {
+      "title": "VideoProgress",
+      "description": "Student watch completion and playback timestamp per lesson video.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gradeId": {
+          "type": "string",
+          "enum": ["prep-1", "prep-2", "prep-3", "sec-1", "sec-2", "sec-3"]
+        },
+        "watchedSeconds": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "progressPercent": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "videoId",
+        "gradeId",
+        "watchedSeconds",
+        "durationSeconds",
+        "progressPercent",
+        "completed",
+        "updatedAt"
+      ]
+    },
+    "LessonNotification": {
+      "title": "LessonNotification",
+      "description": "New lesson alert or teacher announcement sent to students and PWA devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["new-lesson", "announcement"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "gradeId": {
+          "type": "string",
+          "enum": ["all", "prep-1", "prep-2", "prep-3", "sec-1", "sec-2", "sec-3"]
+        },
+        "videoId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "type", "title", "body", "gradeId", "createdAt"]
     }
   },
   "firestore": {
@@ -519,6 +601,18 @@
         "$ref": "#/entities/AdminVault"
       },
       "description": "Designer-only credential recovery vault."
+    },
+    "/users/{userId}/progress/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/VideoProgress"
+      },
+      "description": "Private per-student lesson watch progress and completion state."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/LessonNotification"
+      },
+      "description": "Public new-lesson alerts and teacher announcements."
     }
   }
 }

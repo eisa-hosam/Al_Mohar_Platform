@@ -195,6 +195,26 @@ export interface StudentCertificate {
   issuedAt: string;
 }
 
+export interface VideoProgressRecord {
+  videoId: string;
+  gradeId: AzharGradeId;
+  watchedSeconds: number;
+  durationSeconds: number;
+  progressPercent: number;
+  completed: boolean;
+  updatedAt: string;
+}
+
+export interface LessonNotification {
+  id: string;
+  type: 'new-lesson' | 'announcement';
+  title: string;
+  body: string;
+  gradeId: AzharGradeId | 'all';
+  videoId?: string;
+  createdAt: string;
+}
+
 export interface GoogleUserInfo {
   uid: string;
   displayName: string;

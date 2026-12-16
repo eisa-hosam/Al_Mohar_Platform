@@ -1,4 +1,5 @@
 import {
+  Bell,
   Crown,
   LogIn,
   LogOut,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import {useState} from 'react';
 import type {GoogleUserInfo} from '../types';
+import PWAInstallButton from './PWAInstallButton';
 
 interface NavbarProps {
   googleUser: GoogleUserInfo | null;
@@ -17,6 +19,8 @@ interface NavbarProps {
   onOpenAuth: () => void;
   onGoogleSignOut: () => void;
   onOpenStudentTheme: () => void;
+  unreadNotificationsCount: number;
+  onOpenNotifications: () => void;
   isTeacherAuthenticated: boolean;
   onOpenTeacherLogin: () => void;
   onOpenDashboard: () => void;
@@ -37,6 +41,8 @@ export default function Navbar({
   onOpenAuth,
   onGoogleSignOut,
   onOpenStudentTheme,
+  unreadNotificationsCount,
+  onOpenNotifications,
   isTeacherAuthenticated,
   onOpenTeacherLogin,
   onOpenDashboard,
@@ -78,6 +84,23 @@ export default function Navbar({
 
         {/* Zone 3: Theme + Multi-Provider Auth + Designer Hub + Teacher Action */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <PWAInstallButton />
+
+          <button
+            type="button"
+            onClick={onOpenNotifications}
+            title="تنبيهات الدروس الجديدة"
+            aria-label="تنبيهات الدروس الجديدة"
+            className="relative inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-[var(--theme-accent)]/35 bg-[var(--theme-surface)] text-[var(--theme-accent-light)] transition-colors hover:border-[var(--theme-accent)] hover:bg-[var(--theme-card)]"
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute -top-1.5 -left-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--theme-cta)] px-1 text-[10px] font-extrabold text-[var(--theme-cta-contrast)] shadow-sm tabular-nums">
+                {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onOpenStudentTheme}
@@ -245,6 +268,27 @@ export default function Navbar({
                   <span>دخول (جوجل / فيسبوك / البريد الإلكتروني)</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenNotifications();
+                }}
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--theme-accent)]/40 bg-[var(--theme-surface)] px-3 py-2 text-xs font-bold text-[var(--theme-accent-light)]"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  تنبيهات الدروس الجديدة
+                  {unreadNotificationsCount > 0
+                    ? ` (${unreadNotificationsCount})`
+                    : ''}
+                </span>
+              </button>
+
+              <PWAInstallButton
+                fullWidth
+                onActionComplete={() => setMobileOpen(false)}
+              />
             </div>
           </div>
         </nav>

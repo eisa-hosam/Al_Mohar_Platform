@@ -1,22 +1,25 @@
-import {ArrowLeft} from 'lucide-react';
+import {ArrowLeft, CheckCircle2} from 'lucide-react';
 import {useState} from 'react';
 import {
   AZHAR_GRADES,
   type AzharGradeId,
   type AzharStage,
   type VideoItem,
+  type VideoProgressRecord,
 } from '../types';
 
 interface GradesSectionProps {
   selectedGrade: AzharGradeId | 'all';
   onSelectGrade: (gradeId: AzharGradeId) => void;
   videos: VideoItem[];
+  progressMap: Record<string, VideoProgressRecord>;
 }
 
 export default function GradesSection({
   selectedGrade,
   onSelectGrade,
   videos,
+  progressMap,
 }: GradesSectionProps) {
   const [stageFilter, setStageFilter] = useState<'all' | AzharStage>('all');
 
@@ -26,8 +29,15 @@ export default function GradesSection({
       : AZHAR_GRADES.filter((g) => g.stage === stageFilter);
 
   const countByGrade = new Map<AzharGradeId, number>();
+  const completedByGrade = new Map<AzharGradeId, number>();
   for (const v of videos) {
     countByGrade.set(v.gradeId, (countByGrade.get(v.gradeId) || 0) + 1);
+    if (progressMap[v.id]?.completed) {
+      completedByGrade.set(
+        v.gradeId,
+        (completedByGrade.get(v.gradeId) || 0) + 1,
+      );
+    }
   }
 
   return (
@@ -99,6 +109,11 @@ export default function GradesSection({
           {visibleGrades.map((grade) => {
             const isSelected = selectedGrade === grade.id;
             const lessonCount = countByGrade.get(grade.id) || 0;
+            const doneCount = completedByGrade.get(grade.id) || 0;
+            const gradePct =
+              lessonCount > 0
+                ? Math.round((doneCount / lessonCount) * 100)
+                : 0;
 
             return (
               <button
@@ -133,17 +148,46 @@ export default function GradesSection({
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between border-t border-[var(--theme-accent)]/15 pt-4 text-xs">
-                  <span className="text-[var(--theme-text-muted)] tabular-nums">
-                    الدروس المتاحة: {lessonCount}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--theme-accent-light)]">
-                    <span>عرض الدروس</span>
-                    <ArrowLeft
-                      className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </span>
+                <div className="mt-6 space-y-2.5 border-t border-[var(--theme-accent)]/15 pt-4 text-xs">
+                  {lessonCount > 0 && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--theme-text-muted)] tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          {doneCount > 0 && (
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 text-emerald-600"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            أتممت {doneCount} من {lessonCount} درس
+                          </span>
+                        </span>
+                        <span className="font-bold text-[var(--theme-accent)]">
+                          {gradePct}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--theme-bg-secondary)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--theme-accent)] transition-all duration-300"
+                          style={{width: `${gradePct}%`}}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--theme-text-muted)] tabular-nums">
+                      الدروس المتاحة: {lessonCount}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--theme-accent-light)]">
+                      <span>عرض الدروس</span>
+                      <ArrowLeft
+                        className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </div>
                 </div>
               </button>
             );

@@ -1,6 +1,8 @@
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
   KeyRound,
@@ -18,8 +20,11 @@ import {
   signInWithGoogle,
 } from '../firebase';
 
+import type {GoogleUserInfo} from '../types';
+
 interface AuthModalProps {
   onClose: () => void;
+  onServerAuthSuccess: (user: GoogleUserInfo, studentToken: string) => void;
 }
 
 type AuthTab = 'login' | 'register' | 'reset';
@@ -46,7 +51,10 @@ function FacebookLogo() {
   );
 }
 
-export default function AuthModal({onClose}: AuthModalProps) {
+export default function AuthModal({
+  onClose,
+  onServerAuthSuccess,
+}: AuthModalProps) {
   const [tab, setTab] = useState<AuthTab>('login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -57,6 +65,22 @@ export default function AuthModal({onClose}: AuthModalProps) {
   >(null);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [copiedDomain, setCopiedDomain] = useState(false);
+
+  const currentHostname =
+    typeof window !== 'undefined' ? window.location.hostname : '';
+  const isDomainError = error.includes('Authorized Domains');
+
+  async function handleCopyDomain() {
+    if (!currentHostname) return;
+    try {
+      await navigator.clipboard.writeText(currentHostname);
+      setCopiedDomain(true);
+      setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
 
   async function handleGoogle() {
     setError('');
@@ -141,11 +165,55 @@ export default function AuthModal({onClose}: AuthModalProps) {
     setLoadingProvider('email');
     try {
       if (tab === 'register') {
-        await registerWithEmail(displayName, trimmedEmail, password);
+        try {
+          await registerWithEmail(displayName, trimmedEmail, password);
+          onClose();
+          return;
+        } catch {
+          // Automatic fallback to server-backed student registration (works on Railway without Firebase Email provider)
+          const res = await fetch('/api/student/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              displayName: displayName.trim(),
+              email: trimmedEmail,
+              password,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || 'تعذر إنشاء الحساب.');
+          }
+          onServerAuthSuccess(data.user as GoogleUserInfo, String(data.token));
+          onClose();
+          return;
+        }
       } else {
-        await signInWithEmail(trimmedEmail, password);
+        try {
+          await signInWithEmail(trimmedEmail, password);
+          onClose();
+          return;
+        } catch (fbErr) {
+          // Try server-backed student account seamlessly
+          const res = await fetch('/api/student/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              email: trimmedEmail,
+              password,
+            }),
+          });
+          const data = await res.json();
+          if (res.ok && data?.user && data?.token) {
+            onServerAuthSuccess(data.user as GoogleUserInfo, String(data.token));
+            onClose();
+            return;
+          }
+          throw fbErr instanceof Error
+            ? fbErr
+            : new Error(data.error || 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+        }
       }
-      onClose();
     } catch (err) {
       setError(
         err instanceof Error
@@ -167,7 +235,7 @@ export default function AuthModal({onClose}: AuthModalProps) {
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--theme-accent)]/40 bg-[var(--theme-bg-secondary)] p-5 shadow-2xl sm:rounded-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4 border-b border-[var(--theme-accent)]/15 pb-4">
           <div className="flex items-center gap-3">
-            <div className="inline-flex shrink-0 items-center rounded-xl border border-[var(--theme-accent)]/35 bg-[#FAF7F0] px-2.5 py-1.5">
+            <div className="inline-flex shrink-0 items-center rounded-xl border border-[var(--theme-accent)]/35 bg-[var(--theme-surface)] px-2.5 py-1.5">
               <img
                 src="/assets/almohr-logo.png"
                 alt="شعار منصة المهر"
@@ -364,9 +432,41 @@ export default function AuthModal({onClose}: AuthModalProps) {
           )}
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-[var(--theme-danger)]/40 bg-[var(--theme-danger)]/10 p-3 text-xs leading-relaxed text-[var(--theme-danger)]">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div className="space-y-2 rounded-xl border border-[var(--theme-danger)]/40 bg-[var(--theme-danger)]/10 p-3 text-xs leading-relaxed text-[var(--theme-danger)]">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {isDomainError && currentHostname && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-semibold text-[var(--theme-text)]">
+                    يمكنك التسجيل أو الدخول فوراً بالبريد الإلكتروني وكلمة المرور
+                    بالأسفل بدون انتظار، أو إضافة النطاق في لوحة Firebase:
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--theme-danger)]/25 bg-[var(--theme-surface)] px-2.5 py-1.5 text-[11px] text-[var(--theme-text)]">
+                    <span className="font-mono font-semibold" dir="ltr">
+                      {currentHostname}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyDomain}
+                      className="inline-flex items-center gap-1 rounded-md bg-[var(--theme-accent)] px-2 py-1 text-[10px] font-bold text-[var(--theme-accent-contrast)] hover:opacity-90"
+                    >
+                      {copiedDomain ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          <span>تم النسخ</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>نسخ النطاق لإضافته في Firebase</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
