@@ -48,7 +48,8 @@ type AuthDesignVariant =
   | 'light-ring'
   | 'flowing-light'
   | 'royal-split'
-  | 'hud-ring';
+  | 'hud-ring'
+  | 'luminous-book';
 
 const LAST_VARIANT_STORAGE_KEY = 'almohr_last_auth_variant';
 const ALL_VARIANTS: AuthDesignVariant[] = [
@@ -59,6 +60,7 @@ const ALL_VARIANTS: AuthDesignVariant[] = [
   'flowing-light',
   'royal-split',
   'hud-ring',
+  'luminous-book',
 ];
 
 const RING_SEGMENTS = Array.from({length: 48}, (_, index) => index);
@@ -70,6 +72,26 @@ const HUD_TRAIL_SQUARES = Array.from({length: 10}, (_, index) => ({
   opacity: Math.max(0.18, 0.92 - index * 0.08),
 }));
 const HUD_LOWER_TICKS = Array.from({length: 18}, (_, index) => 186 + index * 4.5);
+const LUMINOUS_BOOK_MOTES = [
+  {cx: 132, cy: 204, r: 1.7, delay: '0s', dur: '4.1s', dx: '-18px'},
+  {cx: 146, cy: 200, r: 1.3, delay: '0.4s', dur: '3.7s', dx: '12px'},
+  {cx: 154, cy: 208, r: 1.9, delay: '0.9s', dur: '4.6s', dx: '-24px'},
+  {cx: 124, cy: 198, r: 1.2, delay: '1.3s', dur: '3.9s', dx: '-10px'},
+  {cx: 162, cy: 195, r: 1.5, delay: '1.7s', dur: '4.4s', dx: '-28px'},
+  {cx: 138, cy: 192, r: 2.0, delay: '2.1s', dur: '4.8s', dx: '-14px'},
+  {cx: 170, cy: 202, r: 1.4, delay: '2.5s', dur: '4.0s', dx: '-20px'},
+  {cx: 118, cy: 205, r: 1.5, delay: '2.9s', dur: '4.3s', dx: '8px'},
+  {cx: 149, cy: 188, r: 1.6, delay: '0.6s', dur: '4.5s', dx: '-22px'},
+  {cx: 128, cy: 182, r: 1.1, delay: '1.1s', dur: '3.6s', dx: '-6px'},
+  {cx: 166, cy: 184, r: 1.8, delay: '1.9s', dur: '4.7s', dx: '-26px'},
+  {cx: 142, cy: 176, r: 1.3, delay: '2.3s', dur: '3.8s', dx: '-12px'},
+  {cx: 158, cy: 178, r: 1.5, delay: '3.1s', dur: '4.2s', dx: '-16px'},
+  {cx: 112, cy: 194, r: 1.2, delay: '0.2s', dur: '4.4s', dx: '-8px'},
+  {cx: 176, cy: 192, r: 1.6, delay: '1.5s', dur: '4.1s', dx: '-24px'},
+  {cx: 135, cy: 168, r: 1.4, delay: '2.7s', dur: '3.9s', dx: '-15px'},
+  {cx: 152, cy: 164, r: 1.7, delay: '3.4s', dur: '4.6s', dx: '-21px'},
+  {cx: 120, cy: 172, r: 1.2, delay: '0.8s', dur: '4.0s', dx: '-11px'},
+];
 
 function pickRandomAuthVariant(): AuthDesignVariant {
   let previous: string | null = null;
@@ -270,6 +292,9 @@ export default function AuthModal({
   // Cute teal lamp character toggle for 1ADVMigog9 variant
   const [isCuteLampOn, setIsCuteLampOn] = useState(false);
 
+  // Luminous Book golden aura intensity toggle for 5pqRnRs2N variant
+  const [isBookBoosted, setIsBookBoosted] = useState(false);
+
   const dragStartYRef = useRef<number | null>(null);
   const didDragMoveRef = useRef(false);
 
@@ -314,6 +339,7 @@ export default function AuthModal({
     setPullCount(0);
     setPullOffset(0);
     setIsCuteLampOn(false);
+    setIsBookBoosted(false);
   }
 
   function handleCordPullAction() {
@@ -2840,6 +2866,524 @@ export default function AuthModal({
                 disabled={loadingProvider !== null}
                 onClick={handleGoogle}
                 className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#38BDF8]/30 bg-[#041835]/90 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#7DD3FC] disabled:opacity-60 whitespace-nowrap"
+              >
+                <GoogleLogo />
+                <span>
+                  {loadingProvider === 'google' ? 'جارٍ...' : 'حساب جوجل'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={loadingProvider !== null}
+                onClick={handleFacebook}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#1877F2] px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 whitespace-nowrap"
+              >
+                <FacebookLogo />
+                <span>
+                  {loadingProvider === 'facebook' ? 'جارٍ...' : 'فيسبوك'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // DESIGN 8 (5pqRnRs2N): Open Illuminated Azhari Book + Turning Golden Pages + Stardust
+  // ============================================================================
+  if (variant === 'luminous-book') {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-3 pt-16 pb-10 backdrop-blur-md sm:items-center sm:p-6"
+        style={{
+          backgroundColor: '#06080C',
+          backgroundImage:
+            'radial-gradient(circle at 32% 56%, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 34, 0.94) 48%, rgba(5, 7, 11, 0.98) 100%)',
+        }}
+      >
+        {topFloatingControls}
+
+        <div
+          dir="ltr"
+          className="animate-auth-fade-in relative grid w-full max-w-[740px] overflow-hidden rounded-[26px] border border-[#F59E0B]/30 bg-[#0A0E14]/94 shadow-[0_28px_80px_rgba(0,0,0,0.88),0_0_52px_-16px_rgba(245,158,11,0.32)] md:grid-cols-[290px_1fr]"
+        >
+          {/* Ambient Golden Radiance Across Card */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: isBookBoosted
+                ? 'radial-gradient(circle at 22% 62%, rgba(251, 191, 36, 0.28) 0%, rgba(217, 119, 6, 0.08) 46%, transparent 74%)'
+                : 'radial-gradient(circle at 22% 62%, rgba(245, 158, 11, 0.18) 0%, rgba(180, 83, 9, 0.05) 45%, transparent 72%)',
+            }}
+          />
+
+          {/* LEFT ZONE: Open Illuminated Book on Carved Wooden Stand + Turning Pages + Rising Stardust */}
+          <div className="relative flex min-h-[320px] flex-col items-center justify-between overflow-hidden border-b border-[#F59E0B]/15 bg-[#070A0F] px-3 pt-4 pb-5 select-none md:min-h-[450px] md:border-r md:border-b-0">
+            {/* Textured Warm Mahogany Desk Base */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 bottom-0 left-0 h-28"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(10,14,20,0) 0%, rgba(56,33,18,0.52) 48%, rgba(28,16,9,0.94) 100%)',
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={() => setIsBookBoosted((prev) => !prev)}
+              aria-label="تنشيط توهج صفحات الكتاب"
+              className="group relative z-10 flex w-full max-w-[270px] flex-1 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+            >
+              <svg
+                viewBox="0 0 280 300"
+                className="h-auto w-full overflow-visible"
+                aria-hidden="true"
+              >
+                <defs>
+                  <radialGradient id="bookCoreGlow" cx="50%" cy="62%" r="52%">
+                    <stop
+                      offset="0%"
+                      stopColor="#FFFBEB"
+                      stopOpacity={isBookBoosted ? 0.92 : 0.72}
+                    />
+                    <stop
+                      offset="38%"
+                      stopColor="#FBBF24"
+                      stopOpacity={isBookBoosted ? 0.48 : 0.34}
+                    />
+                    <stop offset="100%" stopColor="#B45309" stopOpacity="0" />
+                  </radialGradient>
+                  <linearGradient id="bookMistPlume" x1="50%" y1="100%" x2="35%" y2="0%">
+                    <stop
+                      offset="0%"
+                      stopColor="#FDE68A"
+                      stopOpacity={isBookBoosted ? 0.54 : 0.4}
+                    />
+                    <stop
+                      offset="48%"
+                      stopColor="#F59E0B"
+                      stopOpacity={isBookBoosted ? 0.24 : 0.16}
+                    />
+                    <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.03" />
+                  </linearGradient>
+                  <linearGradient id="bookWoodStand" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#5C3A21" />
+                    <stop offset="50%" stopColor="#3B2314" />
+                    <stop offset="100%" stopColor="#1C0F08" />
+                  </linearGradient>
+                  <linearGradient id="bookPageLeft" x1="100%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#FFFBEB" />
+                    <stop offset="55%" stopColor="#FDE68A" />
+                    <stop offset="100%" stopColor="#D97706" />
+                  </linearGradient>
+                  <linearGradient id="bookPageRight" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#FFFBEB" />
+                    <stop offset="55%" stopColor="#FCD34D" />
+                    <stop offset="100%" stopColor="#B45309" />
+                  </linearGradient>
+                  <linearGradient id="bookTurningSheet" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#FFFBEB" stopOpacity="0.95" />
+                    <stop offset="65%" stopColor="#FDE68A" stopOpacity="0.72" />
+                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.45" />
+                  </linearGradient>
+                  <radialGradient id="bookDeskLightPool" cx="50%" cy="50%" r="50%">
+                    <stop
+                      offset="0%"
+                      stopColor="#FDE68A"
+                      stopOpacity={isBookBoosted ? 0.56 : 0.4}
+                    />
+                    <stop offset="60%" stopColor="#D97706" stopOpacity="0.16" />
+                    <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                  </radialGradient>
+                  <filter id="bookSoftBlur" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="8" />
+                  </filter>
+                  <filter id="bookSparkBlur" x="-60%" y="-60%" width="220%" height="220%">
+                    <feGaussianBlur stdDeviation="1.4" result="b" />
+                    <feMerge>
+                      <feMergeNode in="b" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                {/* Desk Warm Glow Pool Beneath Bookstand */}
+                <ellipse
+                  cx="142"
+                  cy="262"
+                  rx="118"
+                  ry="20"
+                  fill="url(#bookDeskLightPool)"
+                  filter="url(#bookSoftBlur)"
+                />
+
+                {/* Rising S-Curve Volumetric Golden Mist Plume */}
+                <g className="animate-book-mist">
+                  <path
+                    d="M 136 226 C 122 184, 72 152, 86 106 C 98 70, 152 44, 178 16 C 194 36, 174 78, 154 114 C 138 144, 180 184, 166 226 Z"
+                    fill="url(#bookMistPlume)"
+                    filter="url(#bookSoftBlur)"
+                  />
+                  <path
+                    d="M 140 222 C 130 186, 102 156, 114 116 C 124 84, 162 62, 186 38 C 190 62, 168 94, 154 126 C 142 154, 164 188, 156 222 Z"
+                    fill="url(#bookMistPlume)"
+                    opacity="0.7"
+                    filter="url(#bookSoftBlur)"
+                  />
+                </g>
+
+                {/* Floating Golden Stardust Motes */}
+                <g filter="url(#bookSparkBlur)">
+                  {LUMINOUS_BOOK_MOTES.map((mote, idx) => (
+                    <circle
+                      key={idx}
+                      cx={mote.cx}
+                      cy={mote.cy}
+                      r={mote.r}
+                      fill={idx % 3 === 0 ? '#FFFBEB' : '#FCD34D'}
+                      className="animate-stardust-rise"
+                      style={
+                        {
+                          '--dx': mote.dx,
+                          '--delay': mote.delay,
+                          '--dur': mote.dur,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+                </g>
+
+                {/* Radiant Center Core Glow above Gutter */}
+                <ellipse
+                  cx="140"
+                  cy="210"
+                  rx="76"
+                  ry="48"
+                  fill="url(#bookCoreGlow)"
+                  filter="url(#bookSoftBlur)"
+                />
+
+                {/* Carved Wooden Bookstand (الرحل الأزهري) */}
+                <g>
+                  <ellipse
+                    cx="140"
+                    cy="262"
+                    rx="74"
+                    ry="10"
+                    fill="#070402"
+                    fillOpacity="0.82"
+                  />
+                  {/* Crossed Cradle Legs */}
+                  <path
+                    d="M 76 254 L 106 236 L 174 236 L 204 254 L 188 260 L 140 245 L 92 260 Z"
+                    fill="url(#bookWoodStand)"
+                    stroke="#784C2A"
+                    strokeOpacity="0.45"
+                    strokeWidth="1"
+                  />
+                  {/* Decorative Carved Volutes */}
+                  <circle cx="96" cy="251" r="6" fill="#2A180D" stroke="#855632" strokeWidth="1.2" />
+                  <circle cx="184" cy="251" r="6" fill="#2A180D" stroke="#855632" strokeWidth="1.2" />
+                  <path
+                    d="M 52 208 Q 96 232 140 242 Q 184 232 228 208 L 222 216 Q 180 240 140 249 Q 100 240 58 216 Z"
+                    fill="#2D1A0E"
+                    stroke="#8B5A33"
+                    strokeOpacity="0.5"
+                    strokeWidth="1"
+                  />
+                </g>
+
+                {/* Open Book Left & Right Fanned Page Stacks */}
+                <g>
+                  {/* Dark Leather Book Covers */}
+                  <path
+                    d="M 48 202 Q 92 226 140 238 Q 188 226 232 202 L 236 207 Q 188 232 140 244 Q 92 232 44 207 Z"
+                    fill="#3E2312"
+                    stroke="#926037"
+                    strokeWidth="0.9"
+                  />
+
+                  {/* Layered Left Page Block */}
+                  <path
+                    d="M 52 198 C 80 202, 114 214, 140 232 L 140 238 C 110 226, 78 212, 48 204 Z"
+                    fill="#92400E"
+                  />
+                  <path
+                    d="M 56 193 C 84 196, 116 208, 140 228 L 140 234 C 112 218, 82 206, 52 199 Z"
+                    fill="#D97706"
+                  />
+                  <path
+                    d="M 60 187 C 88 189, 118 202, 140 226 L 140 230 C 114 210, 86 198, 56 193 Z"
+                    fill="url(#bookPageLeft)"
+                  />
+
+                  {/* Layered Right Page Block */}
+                  <path
+                    d="M 228 198 C 200 202, 166 214, 140 232 L 140 238 C 170 226, 202 212, 232 204 Z"
+                    fill="#92400E"
+                  />
+                  <path
+                    d="M 224 193 C 196 196, 164 208, 140 228 L 140 234 C 168 218, 198 206, 228 199 Z"
+                    fill="#D97706"
+                  />
+                  <path
+                    d="M 220 187 C 192 189, 162 202, 140 226 L 140 230 C 166 210, 194 198, 224 193 Z"
+                    fill="url(#bookPageRight)"
+                  />
+
+                  {/* Soft Script Lines on Open Base Pages */}
+                  <g stroke="#B45309" strokeOpacity="0.35" strokeWidth="1" fill="none">
+                    <path d="M 74 194 Q 100 198 124 212" />
+                    <path d="M 70 199 Q 96 203 122 217" />
+                    <path d="M 206 194 Q 180 198 156 212" />
+                    <path d="M 210 199 Q 184 203 158 217" />
+                  </g>
+
+                  {/* Animated Turning Parchment Pages Sweeping Across the Spine */}
+                  <path
+                    d="M 140 228 C 154 200, 184 180, 214 176 C 196 194, 168 208, 140 228 Z"
+                    fill="url(#bookTurningSheet)"
+                    stroke="#FFFBEB"
+                    strokeOpacity="0.55"
+                    strokeWidth="0.7"
+                    className="animate-book-page-turn"
+                    style={{animationDelay: '0s'}}
+                  />
+                  <path
+                    d="M 140 228 C 152 196, 180 174, 208 168 C 192 188, 166 206, 140 228 Z"
+                    fill="url(#bookTurningSheet)"
+                    stroke="#FFFBEB"
+                    strokeOpacity="0.55"
+                    strokeWidth="0.7"
+                    className="animate-book-page-turn"
+                    style={{animationDelay: '1.15s'}}
+                  />
+                  <path
+                    d="M 140 228 C 150 194, 176 172, 202 164 C 188 186, 164 204, 140 228 Z"
+                    fill="url(#bookTurningSheet)"
+                    stroke="#FFFBEB"
+                    strokeOpacity="0.5"
+                    strokeWidth="0.7"
+                    className="animate-book-page-turn"
+                    style={{animationDelay: '2.3s'}}
+                  />
+
+                  {/* Glowing Spine Seam */}
+                  <line
+                    x1="140"
+                    y1="216"
+                    x2="140"
+                    y2="232"
+                    stroke="#FFFBEB"
+                    strokeOpacity="0.88"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                </g>
+              </svg>
+            </button>
+
+            <div dir="rtl" className="relative z-10 text-center">
+              <p className="font-amiri text-base font-bold text-[#FDE68A]">
+                بالعلم يُنار الطريق
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-100/70">
+                اضغط على الكتاب لزيادة وهج المعرفة
+              </p>
+            </div>
+          </div>
+
+          {/* RIGHT ZONE: Arabic RTL Illuminated Study Login Form */}
+          <div
+            dir="rtl"
+            className="relative flex flex-col justify-center bg-[#0B1017]/92 p-5 text-white sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="auth-modal-title"
+                  className="font-amiri text-2xl font-bold text-white sm:text-[1.75rem]"
+                >
+                  أهلاً بك في <span className="text-[#FBBF24]">رحاب العلم</span>
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  سجّل دخولك لمتابعة دروس منصة المهر الأزهرية
+                </p>
+              </div>
+              <img
+                src="/assets/almohr-logo.png"
+                alt="شعار منصة المهر"
+                className="h-8 w-auto shrink-0 rounded-lg bg-white/95 px-2 py-1 object-contain"
+              />
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-[#F59E0B]/20 bg-[#070A0F] p-1">
+              {(['login', 'register', 'reset'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setTab(t);
+                    setError('');
+                    setSuccessMessage('');
+                  }}
+                  className={`min-h-[36px] rounded-lg px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                    tab === t
+                      ? 'bg-[#F59E0B] text-[#1A1103]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {t === 'login'
+                    ? 'دخول'
+                    : t === 'register'
+                      ? 'حساب جديد'
+                      : 'نسيت الرمز'}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleEmailSubmit} className="mt-4 space-y-3">
+              {tab === 'register' && (
+                <div>
+                  <label
+                    htmlFor="auth-name"
+                    className="mb-1 block text-[11px] font-semibold text-amber-200/85"
+                  >
+                    الاسم الكامل
+                  </label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    autoComplete="name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="اكتب اسمك الكامل"
+                    maxLength={100}
+                    className="min-h-[42px] w-full rounded-xl border border-[#F59E0B]/25 bg-[#070A0F]/90 px-3.5 py-2 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#FBBF24] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="mb-1 block text-[11px] font-semibold text-amber-200/85"
+                >
+                  البريد الإلكتروني
+                </label>
+                <div className="relative">
+                  <Mail
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-amber-300/75"
+                  />
+                  <input
+                    id="auth-email"
+                    type="email"
+                    dir="ltr"
+                    autoComplete="email"
+                    inputMode="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="student@example.com"
+                    className="min-h-[42px] w-full rounded-xl border border-[#F59E0B]/25 bg-[#070A0F]/90 py-2 pr-9 pl-3 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#FBBF24] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {tab !== 'reset' && (
+                <div>
+                  <label
+                    htmlFor="auth-password"
+                    className="mb-1 block text-[11px] font-semibold text-amber-200/85"
+                  >
+                    كلمة المرور
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-amber-300/75"
+                    />
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      dir="ltr"
+                      autoComplete={
+                        tab === 'register'
+                          ? 'new-password'
+                          : 'current-password'
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="min-h-[42px] w-full rounded-xl border border-[#F59E0B]/25 bg-[#070A0F]/90 py-2 pr-9 pl-10 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#FBBF24] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label={
+                        showPassword
+                          ? 'إخفاء كلمة المرور'
+                          : 'إظهار كلمة المرور'
+                      }
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute top-1/2 left-2.5 -translate-y-1/2 p-1 text-slate-400 hover:text-[#FBBF24]"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {renderDomainErrorBox(true)}
+              {renderSuccessBox(true)}
+
+              <button
+                type="submit"
+                disabled={loadingProvider !== null}
+                style={{
+                  background:
+                    'linear-gradient(90deg, #D97706 0%, #FBBF24 100%)',
+                }}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-bold text-[#1A1103] shadow-[0_0_24px_rgba(245,158,11,0.34)] transition-all hover:brightness-105 disabled:opacity-50"
+              >
+                <span>
+                  {loadingProvider === 'email'
+                    ? 'جارٍ التنفيذ...'
+                    : tab === 'register'
+                      ? 'إنشاء الحساب والدخول'
+                      : tab === 'reset'
+                        ? 'إرسال رابط الاستعادة'
+                        : 'تسجيل الدخول'}
+                </span>
+              </button>
+            </form>
+
+            <div className="my-3.5 flex items-center gap-2">
+              <span className="h-px flex-1 bg-[#F59E0B]/20" />
+              <span className="text-[10px] text-slate-400">أو المتابعة عبر</span>
+              <span className="h-px flex-1 bg-[#F59E0B]/20" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={loadingProvider !== null}
+                onClick={handleGoogle}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B]/25 bg-[#070A0F] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#FBBF24] disabled:opacity-60 whitespace-nowrap"
               >
                 <GoogleLogo />
                 <span>
