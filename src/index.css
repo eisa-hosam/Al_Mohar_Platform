@@ -366,6 +366,42 @@
   animation: slowOrbitBackdrop 72s linear infinite;
 }
 
+@keyframes lampPendulumSway {
+  0%, 100% {
+    transform: rotate(-6.5deg);
+  }
+  50% {
+    transform: rotate(6.5deg);
+  }
+}
+
+.animate-lamp-sway {
+  animation: lampPendulumSway 2.8s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 110px 0px;
+}
+
+@keyframes robotRiseAppear {
+  0% {
+    opacity: 0;
+    transform: translateY(38px) scale(0.84);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-robot-appear {
+  animation: robotRiseAppear 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

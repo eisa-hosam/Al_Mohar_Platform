@@ -1098,39 +1098,56 @@ export default function AuthModal({
       >
         {topFloatingControls}
 
-        {/* Frosted Dark Mint-Teal Card matching screenshots */}
+        {/* Frosted Dark Mint-Teal Card: starts compact with swinging lamp + rising robot, expands to reveal login form */}
         <div
           dir="ltr"
-          className="animate-auth-fade-in relative grid w-full max-w-[680px] overflow-hidden rounded-[28px] border transition-all duration-500 md:grid-cols-[240px_1fr]"
+          className={`animate-auth-fade-in relative grid w-full overflow-hidden rounded-[28px] border transition-[max-width,box-shadow,border-color,background-color] duration-500 ease-out ${
+            isCuteLampOn
+              ? 'max-w-[690px] md:grid-cols-[245px_1fr]'
+              : 'max-w-[350px] grid-cols-1'
+          }`}
           style={{
             backgroundColor: isCuteLampOn
               ? 'rgba(10, 26, 27, 0.92)'
-              : 'rgba(11, 20, 21, 0.9)',
+              : 'rgba(11, 22, 23, 0.9)',
             borderColor: isCuteLampOn
-              ? 'rgba(45, 212, 191, 0.4)'
-              : 'rgba(45, 212, 191, 0.14)',
+              ? 'rgba(45, 212, 191, 0.42)'
+              : 'rgba(45, 212, 191, 0.24)',
             boxShadow: isCuteLampOn
-              ? '0 24px 70px rgba(0, 0, 0, 0.85), 0 0 45px -12px rgba(45, 212, 191, 0.35)'
-              : '0 24px 60px rgba(0, 0, 0, 0.85)',
+              ? '0 24px 70px rgba(0, 0, 0, 0.85), 0 0 48px -10px rgba(45, 212, 191, 0.36)'
+              : '0 24px 65px rgba(0, 0, 0, 0.85), 0 0 38px -14px rgba(45, 212, 191, 0.28)',
           }}
         >
+          {!isCuteLampOn && (
+            <h2 id="auth-modal-title" className="sr-only">
+              تسجيل الدخول - منصة المهر
+            </h2>
+          )}
+
           {/* Ambient Top-Left Mint Glow inside card */}
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
-              isCuteLampOn ? 'opacity-100' : 'opacity-25'
+              isCuteLampOn ? 'opacity-100' : 'opacity-75'
             }`}
             style={{
-              background:
-                'radial-gradient(circle at 18% 35%, rgba(45, 212, 191, 0.22) 0%, rgba(13, 148, 136, 0.06) 44%, transparent 72%)',
+              background: isCuteLampOn
+                ? 'radial-gradient(circle at 18% 35%, rgba(45, 212, 191, 0.24) 0%, rgba(13, 148, 136, 0.06) 46%, transparent 74%)'
+                : 'radial-gradient(circle at 50% 34%, rgba(45, 212, 191, 0.2) 0%, rgba(13, 148, 136, 0.05) 48%, transparent 74%)',
             }}
           />
 
-          {/* LEFT ZONE: Hanging Lamp + Pull Cord + Conical Beam + Cute Smiling Character */}
-          <div className="relative flex min-h-[290px] flex-col items-center justify-between border-b border-teal-400/10 px-4 pt-0 pb-5 select-none md:min-h-[430px] md:border-r md:border-b-0">
-            <div className="relative flex w-full max-w-[230px] flex-col items-center">
+          {/* STAGE ZONE: Swinging Hanging Lamp + Pull Cord + Conical Beam + Rising Cute Robot */}
+          <div
+            className={`relative flex min-h-[340px] flex-col items-center justify-between px-4 pt-0 pb-5 select-none ${
+              isCuteLampOn
+                ? 'border-b border-teal-400/15 md:min-h-[435px] md:border-r md:border-b-0'
+                : 'min-h-[365px]'
+            }`}
+          >
+            <div className="relative flex w-full max-w-[240px] flex-col items-center">
               {/* Interactive Pull Cord hanging beside the cone lampshade */}
-              <div className="absolute top-11 left-3 z-20 flex flex-col items-center sm:left-4">
+              <div className="absolute top-10 left-3 z-20 flex flex-col items-center sm:left-4">
                 <button
                   type="button"
                   onPointerDown={handleCordPointerDown}
@@ -1145,8 +1162,8 @@ export default function AuthModal({
                   }}
                   aria-label={
                     isCuteLampOn
-                      ? 'اسحب الحبل لإطفاء المصباح'
-                      : 'اسحب الحبل لإضاءة المصباح وفتح تسجيل الدخول'
+                      ? 'اسحب الحبل لإخفاء نموذج تسجيل الدخول'
+                      : 'اضغط أو اسحب الحبل لفتح صفحة تسجيل الدخول'
                   }
                   className="group relative flex min-w-[44px] cursor-grab flex-col items-center touch-none focus-visible:outline-none active:cursor-grabbing"
                 >
@@ -1155,20 +1172,19 @@ export default function AuthModal({
                     className="block w-[2px] rounded-full transition-[height] duration-150 ease-out"
                     style={{
                       height: `${cuteCordHeight}px`,
-                      background: isCuteLampOn
-                        ? 'linear-gradient(180deg, #94A3B8 0%, #5EEAD4 100%)'
-                        : 'linear-gradient(180deg, #475569 0%, #94A3B8 100%)',
+                      background:
+                        'linear-gradient(180deg, #94A3B8 0%, #5EEAD4 100%)',
                     }}
                   />
                   <span className="-mt-2 flex h-11 w-11 items-center justify-center">
                     <span
                       className="flex h-4 w-4 items-center justify-center rounded-full border transition-transform duration-150 group-hover:scale-125"
                       style={{
-                        borderColor: isCuteLampOn ? '#FFFFFF' : '#94A3B8',
-                        backgroundColor: isCuteLampOn ? '#5EEAD4' : '#475569',
+                        borderColor: '#FFFFFF',
+                        backgroundColor: isCuteLampOn ? '#5EEAD4' : '#2DD4BF',
                         boxShadow: isCuteLampOn
-                          ? '0 0 12px 3px rgba(94, 234, 212, 0.7)'
-                          : 'none',
+                          ? '0 0 14px 4px rgba(94, 234, 212, 0.78)'
+                          : '0 0 10px 2px rgba(94, 234, 212, 0.52)',
                         transform: isDraggingCord ? 'scale(0.9)' : 'scale(1)',
                       }}
                     />
@@ -1176,14 +1192,16 @@ export default function AuthModal({
                 </button>
               </div>
 
-              {/* Exact Conical Hanging Lamp + Volumetric Mint Beam + Cute Robot Orb Mascot */}
+              {/* Exact Conical Hanging Lamp (swings first) + Volumetric Mint Beam + Cute Robot Orb (rises after) */}
               <button
                 type="button"
                 onClick={handleCordPullAction}
                 aria-label={
-                  isCuteLampOn ? 'إطفاء الإضاءة' : 'تشغيل الإضاءة وفتح النموذج'
+                  isCuteLampOn
+                    ? 'إغلاق نموذج تسجيل الدخول'
+                    : 'اضغط على المصباح أو الروبوت لفتح صفحة تسجيل الدخول'
                 }
-                className="group relative w-[210px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                className="group relative w-[220px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
               >
                 <svg
                   viewBox="0 0 220 295"
@@ -1201,34 +1219,34 @@ export default function AuthModal({
                       <stop
                         offset="0%"
                         stopColor="#5EEAD4"
-                        stopOpacity={isCuteLampOn ? 0.48 : 0.08}
+                        stopOpacity={isCuteLampOn ? 0.52 : 0.4}
                       />
                       <stop
                         offset="52%"
                         stopColor="#2DD4BF"
-                        stopOpacity={isCuteLampOn ? 0.22 : 0.03}
+                        stopOpacity={isCuteLampOn ? 0.24 : 0.17}
                       />
                       <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
                     </linearGradient>
                     <radialGradient id="cuteOrbShell" cx="50%" cy="18%" r="76%">
                       <stop
                         offset="0%"
-                        stopColor={isCuteLampOn ? '#A7F3D0' : '#355451'}
+                        stopColor={isCuteLampOn ? '#CCFBF1' : '#A7F3D0'}
                       />
                       <stop
                         offset="42%"
-                        stopColor={isCuteLampOn ? '#34D399' : '#1E3432'}
+                        stopColor={isCuteLampOn ? '#34D399' : '#2DD4BF'}
                       />
                       <stop
                         offset="100%"
-                        stopColor={isCuteLampOn ? '#0D7466' : '#0E1B1A'}
+                        stopColor={isCuteLampOn ? '#0D7466' : '#0F5E55'}
                       />
                     </radialGradient>
                     <radialGradient id="cuteFloorGlow" cx="50%" cy="50%" r="50%">
                       <stop
                         offset="0%"
                         stopColor="#5EEAD4"
-                        stopOpacity={isCuteLampOn ? 0.52 : 0.08}
+                        stopOpacity={isCuteLampOn ? 0.56 : 0.38}
                       />
                       <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
                     </radialGradient>
@@ -1244,208 +1262,199 @@ export default function AuthModal({
                     </filter>
                   </defs>
 
-                  {/* Top Suspension Rod / Wire */}
-                  <rect x="108.5" y="0" width="3" height="22" fill="#4B5D5B" />
-                  <rect
-                    x="99"
-                    y="16"
-                    width="22"
-                    height="12"
-                    rx="3"
-                    fill="url(#cuteConeShade)"
-                  />
+                  {/* Swinging Hanging Lamp Assembly (wire, cone shade, bulb & volumetric teal beam) */}
+                  <g
+                    className={
+                      isCuteLampOn
+                        ? 'transition-transform duration-700 ease-out'
+                        : 'animate-lamp-sway'
+                    }
+                    style={{
+                      transformOrigin: '110px 0px',
+                      transform: isCuteLampOn ? 'rotate(0deg)' : undefined,
+                    }}
+                  >
+                    {/* Top Suspension Rod / Wire */}
+                    <rect x="108.5" y="0" width="3" height="22" fill="#4B5D5B" />
+                    <rect
+                      x="99"
+                      y="16"
+                      width="22"
+                      height="12"
+                      rx="3"
+                      fill="url(#cuteConeShade)"
+                    />
 
-                  {/* Soft Volumetric Conical Light Beam */}
-                  <polygon
-                    points="83,76 137,76 218,266 2,266"
-                    fill="url(#cuteLightConeGrad)"
-                    filter="url(#cuteSoftBlur)"
-                    style={{transition: 'opacity 400ms ease'}}
-                  />
+                    {/* Soft Volumetric Conical Light Beam */}
+                    <polygon
+                      points="83,76 137,76 218,266 2,266"
+                      fill="url(#cuteLightConeGrad)"
+                      filter="url(#cuteSoftBlur)"
+                      style={{transition: 'opacity 400ms ease'}}
+                    />
 
-                  {/* Floor Reflection Puddle beneath Mascot */}
-                  <ellipse
-                    cx="110"
-                    cy="268"
-                    rx="58"
-                    ry="11"
-                    fill="url(#cuteFloorGlow)"
-                  />
-
-                  {/* Bulb Glow Inside Rim */}
-                  <ellipse
-                    cx="110"
-                    cy="76"
-                    rx="14"
-                    ry="9.5"
-                    fill={isCuteLampOn ? '#FFFFFF' : '#2C4240'}
-                    filter={isCuteLampOn ? 'url(#cuteBulbHalo)' : undefined}
-                  />
-                  {isCuteLampOn && (
+                    {/* Bulb Glow Inside Rim */}
+                    <ellipse
+                      cx="110"
+                      cy="76"
+                      rx="14"
+                      ry="9.5"
+                      fill="#FFFFFF"
+                      filter="url(#cuteBulbHalo)"
+                    />
                     <ellipse
                       cx="110"
                       cy="77"
                       rx="22"
                       ry="12"
                       fill="#5EEAD4"
-                      fillOpacity="0.35"
+                      fillOpacity={isCuteLampOn ? 0.42 : 0.3}
                       filter="url(#cuteSoftBlur)"
                     />
-                  )}
 
-                  {/* Flared Metallic Cone Lampshade */}
-                  <path
-                    d="M 98 26 L 122 26 L 154 73 Q 110 81 66 73 Z"
-                    fill="url(#cuteConeShade)"
-                    stroke={isCuteLampOn ? '#5EEAD4' : '#334847'}
-                    strokeOpacity={isCuteLampOn ? 0.35 : 0.4}
-                    strokeWidth="1"
-                  />
-                  {/* Dark Inner Rim at Bottom of Shade */}
-                  <ellipse
-                    cx="110"
-                    cy="74"
-                    rx="43"
-                    ry="5.5"
-                    fill="#081212"
-                    fillOpacity="0.65"
-                  />
-                  <ellipse
-                    cx="110"
-                    cy="75"
-                    rx="13"
-                    ry="7.5"
-                    fill={isCuteLampOn ? '#ECFDF5' : '#334847'}
-                  />
+                    {/* Flared Metallic Cone Lampshade */}
+                    <path
+                      d="M 98 26 L 122 26 L 154 73 Q 110 81 66 73 Z"
+                      fill="url(#cuteConeShade)"
+                      stroke="#5EEAD4"
+                      strokeOpacity={isCuteLampOn ? 0.42 : 0.3}
+                      strokeWidth="1"
+                    />
+                    {/* Dark Inner Rim at Bottom of Shade */}
+                    <ellipse
+                      cx="110"
+                      cy="74"
+                      rx="43"
+                      ry="5.5"
+                      fill="#081212"
+                      fillOpacity="0.65"
+                    />
+                    <ellipse
+                      cx="110"
+                      cy="75"
+                      rx="13"
+                      ry="7.5"
+                      fill="#ECFDF5"
+                    />
+                  </g>
 
-                  {/* Cute Mint Robot Orb Mascot */}
-                  <g
-                    className={isCuteLampOn ? 'animate-gentle-float' : ''}
-                    style={{transformOrigin: '110px 206px'}}
-                  >
-                    {/* Soft Outer Mascot Aura when Lit */}
-                    {isCuteLampOn && (
+                  {/* Cute Mint Robot Orb Mascot — rises into the beam after the lamp begins swinging */}
+                  <g className="animate-robot-appear">
+                    {/* Floor Reflection Puddle beneath Mascot */}
+                    <ellipse
+                      cx="110"
+                      cy="268"
+                      rx="58"
+                      ry="11"
+                      fill="url(#cuteFloorGlow)"
+                    />
+
+                    <g
+                      className="animate-gentle-float"
+                      style={{transformOrigin: '110px 206px'}}
+                    >
+                      {/* Soft Outer Mascot Aura */}
                       <circle
                         cx="110"
                         cy="206"
                         r="47"
                         fill="#2DD4BF"
-                        fillOpacity="0.22"
+                        fillOpacity={isCuteLampOn ? 0.28 : 0.18}
                         filter="url(#cuteSoftBlur)"
                       />
-                    )}
 
-                    {/* Left & Right Rounded Side Ear-Pods */}
-                    <rect
-                      x="61"
-                      y="194"
-                      width="12"
-                      height="24"
-                      rx="6"
-                      fill="url(#cuteOrbShell)"
-                      stroke={isCuteLampOn ? '#99F6E4' : '#24413E'}
-                      strokeOpacity="0.45"
-                      strokeWidth="1"
-                    />
-                    <rect
-                      x="147"
-                      y="194"
-                      width="12"
-                      height="24"
-                      rx="6"
-                      fill="url(#cuteOrbShell)"
-                      stroke={isCuteLampOn ? '#99F6E4' : '#24413E'}
-                      strokeOpacity="0.45"
-                      strokeWidth="1"
-                    />
+                      {/* Left & Right Rounded Side Ear-Pods */}
+                      <rect
+                        x="61"
+                        y="194"
+                        width="12"
+                        height="24"
+                        rx="6"
+                        fill="url(#cuteOrbShell)"
+                        stroke="#99F6E4"
+                        strokeOpacity="0.5"
+                        strokeWidth="1"
+                      />
+                      <rect
+                        x="147"
+                        y="194"
+                        width="12"
+                        height="24"
+                        rx="6"
+                        fill="url(#cuteOrbShell)"
+                        stroke="#99F6E4"
+                        strokeOpacity="0.5"
+                        strokeWidth="1"
+                      />
 
-                    {/* Main Spherical Mint Shell */}
-                    <circle
-                      cx="110"
-                      cy="206"
-                      r="42"
-                      fill="url(#cuteOrbShell)"
-                    />
-                    {/* Top Rim Light Arc from Lamp */}
-                    <path
-                      d="M 76 184 A 41 41 0 0 1 144 184"
-                      fill="none"
-                      stroke={isCuteLampOn ? '#CCFBF1' : '#3B5C59'}
-                      strokeOpacity={isCuteLampOn ? 0.9 : 0.35}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
+                      {/* Main Spherical Mint Shell */}
+                      <circle
+                        cx="110"
+                        cy="206"
+                        r="42"
+                        fill="url(#cuteOrbShell)"
+                      />
+                      {/* Top Rim Light Arc from Lamp */}
+                      <path
+                        d="M 76 184 A 41 41 0 0 1 144 184"
+                        fill="none"
+                        stroke="#CCFBF1"
+                        strokeOpacity={isCuteLampOn ? 0.92 : 0.78}
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                      />
 
-                    {/* Recessed Dark Visor / Face Screen */}
-                    <circle
-                      cx="110"
-                      cy="207"
-                      r="32"
-                      fill="#071B19"
-                      stroke="#0D9488"
-                      strokeOpacity={isCuteLampOn ? 0.45 : 0.2}
-                      strokeWidth="1.2"
-                    />
-                    {/* Subtle Glass Reflection on Face */}
-                    <path
-                      d="M 88 188 A 27 27 0 0 1 132 188"
-                      fill="none"
-                      stroke="#99F6E4"
-                      strokeOpacity={isCuteLampOn ? 0.2 : 0.08}
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    />
+                      {/* Recessed Dark Visor / Face Screen */}
+                      <circle
+                        cx="110"
+                        cy="207"
+                        r="32"
+                        fill="#071B19"
+                        stroke="#0D9488"
+                        strokeOpacity={isCuteLampOn ? 0.5 : 0.35}
+                        strokeWidth="1.2"
+                      />
+                      {/* Subtle Glass Reflection on Face */}
+                      <path
+                        d="M 88 188 A 27 27 0 0 1 132 188"
+                        fill="none"
+                        stroke="#99F6E4"
+                        strokeOpacity="0.22"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
 
-                    {/* Large Expressive Eyes Looking Upward Toward the Lamp */}
-                    {isCuteLampOn ? (
-                      <>
-                        {/* Left Eye */}
-                        <circle
-                          cx="96"
-                          cy="201"
-                          r="8.4"
-                          fill="#FFFFFF"
-                          filter="url(#cuteBulbHalo)"
-                        />
-                        <circle cx="98.2" cy="198.2" r="3.8" fill="#071B19" />
-                        <circle cx="99.6" cy="196.8" r="1.2" fill="#FFFFFF" />
+                      {/* Large Expressive Eyes Looking Upward Toward the Lamp */}
+                      <circle
+                        cx="96"
+                        cy="201"
+                        r="8.4"
+                        fill="#FFFFFF"
+                        filter="url(#cuteBulbHalo)"
+                      />
+                      <circle cx="98.2" cy="198.2" r="3.8" fill="#071B19" />
+                      <circle cx="99.6" cy="196.8" r="1.2" fill="#FFFFFF" />
 
-                        {/* Right Eye */}
-                        <circle
-                          cx="124"
-                          cy="201"
-                          r="8.4"
-                          fill="#FFFFFF"
-                          filter="url(#cuteBulbHalo)"
-                        />
-                        <circle cx="122" cy="198.2" r="3.8" fill="#071B19" />
-                        <circle cx="123.5" cy="196.8" r="1.2" fill="#FFFFFF" />
+                      <circle
+                        cx="124"
+                        cy="201"
+                        r="8.4"
+                        fill="#FFFFFF"
+                        filter="url(#cuteBulbHalo)"
+                      />
+                      <circle cx="122" cy="198.2" r="3.8" fill="#071B19" />
+                      <circle cx="123.5" cy="196.8" r="1.2" fill="#FFFFFF" />
 
-                        {/* Happy Glowing Smile */}
-                        <path
-                          d="M 98 218 Q 110 227 122 218"
-                          fill="none"
-                          stroke="#FFFFFF"
-                          strokeWidth="3.6"
-                          strokeLinecap="round"
-                          filter="url(#cuteBulbHalo)"
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <circle cx="96" cy="202" r="6.8" fill="#183834" />
-                        <circle cx="98" cy="200" r="2.8" fill="#071B19" />
-                        <circle cx="124" cy="202" r="6.8" fill="#183834" />
-                        <circle cx="122" cy="200" r="2.8" fill="#071B19" />
-                        <path
-                          d="M 101 219 Q 110 223 119 219"
-                          fill="none"
-                          stroke="#2B5953"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                        />
-                      </>
-                    )}
+                      {/* Happy Glowing Smile */}
+                      <path
+                        d="M 98 218 Q 110 227 122 218"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="3.6"
+                        strokeLinecap="round"
+                        filter="url(#cuteBulbHalo)"
+                      />
+                    </g>
                   </g>
                 </svg>
               </button>
@@ -1455,244 +1464,221 @@ export default function AuthModal({
               type="button"
               dir="rtl"
               onClick={handleCordPullAction}
-              className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-teal-400/25 bg-teal-950/60 px-3.5 py-1 text-[11px] font-semibold text-teal-200 transition-colors hover:border-teal-300/50 hover:bg-teal-900/60 whitespace-nowrap"
+              className="mt-1 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-teal-400/35 bg-teal-950/75 px-4 py-2 text-xs font-bold text-teal-100 shadow-[0_0_24px_rgba(45,212,191,0.2)] transition-all hover:scale-[1.02] hover:border-teal-300/60 hover:bg-teal-900/75 whitespace-nowrap"
             >
-              <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[#5EEAD4]" />
+              {isCuteLampOn ? (
+                <ArrowDown className="h-4 w-4 shrink-0 text-[#5EEAD4]" />
+              ) : (
+                <Lightbulb className="h-4 w-4 shrink-0 text-[#5EEAD4]" />
+              )}
               <span>
-                {isCuteLampOn ? 'اسحب الحبل للإطفاء' : 'اسحب الحبل للإضاءة'}
+                {isCuteLampOn
+                  ? 'إغلاق نموذج الدخول'
+                  : 'اضغط هنا أو على الروبوت للدخول'}
               </span>
             </button>
           </div>
 
-          {/* RIGHT ZONE: Arabic RTL Illuminated Login Form */}
-          <div
-            dir="rtl"
-            className="relative flex flex-col justify-center p-5 text-white sm:p-7"
-          >
-            {!isCuteLampOn && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#091314]/82 p-6 text-center backdrop-blur-[3px]">
-                <img
-                  src="/assets/almohr-logo.png"
-                  alt="شعار منصة المهر"
-                  className="mb-3 h-10 w-auto rounded-lg bg-white/95 px-2.5 py-1 object-contain"
-                />
-                <p className="font-amiri text-xl font-bold text-white">
-                  اسحب الحبل لإضاءة طريقك
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                  اضغط أو اسحب حبل المصباح بجانبك لتشغيل الإضاءة وفتح بوابة
-                  تسجيل الدخول
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsCuteLampOn(true)}
-                  className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#2DD4BF] to-[#14B8A6] px-5 py-2 text-xs font-bold text-[#042F2E] shadow-[0_0_24px_rgba(45,212,191,0.35)] transition-transform hover:scale-[1.02]"
-                >
-                  <Lightbulb className="h-4 w-4" />
-                  <span>إضاءة وفتح التسجيل</span>
-                </button>
-              </div>
-            )}
-
+          {/* RIGHT ZONE: Opens smoothly when the user clicks the lamp / robot / button */}
+          {isCuteLampOn && (
             <div
-              className={`transition-all duration-500 ${
-                isCuteLampOn
-                  ? 'translate-y-0 opacity-100'
-                  : 'translate-y-2 opacity-20'
-              }`}
+              dir="rtl"
+              className="animate-auth-fade-in relative flex flex-col justify-center p-5 text-white sm:p-7"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2
-                    id="auth-modal-title"
-                    className="font-amiri text-2xl font-bold text-white sm:text-3xl"
-                  >
-                    أهلاً <span className="text-[#2DD4BF]">بعودتك.</span>
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-300">
-                    اسحب الحبل لإضاءة طريقك في منصة المهر
-                  </p>
-                </div>
-                <img
-                  src="/assets/almohr-logo.png"
-                  alt="شعار منصة المهر"
-                  className="h-8 w-auto shrink-0 rounded-lg bg-white/95 px-2 py-1 object-contain"
-                />
-              </div>
-
-              <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-teal-400/20 bg-[#071112] p-1">
-                {(['login', 'register', 'reset'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      setTab(t);
-                      setError('');
-                      setSuccessMessage('');
-                    }}
-                    className={`min-h-[34px] rounded-lg px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
-                      tab === t
-                        ? 'bg-[#14B8A6] text-[#042F2E]'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {t === 'login'
-                      ? 'دخول'
-                      : t === 'register'
-                        ? 'حساب جديد'
-                        : 'نسيت الرمز'}
-                  </button>
-                ))}
-              </div>
-
-              <form onSubmit={handleEmailSubmit} className="mt-4 space-y-3">
-                {tab === 'register' && (
+              <div>
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <label
-                      htmlFor="auth-name"
-                      className="mb-1 block text-[11px] font-semibold text-teal-200/80"
+                    <h2
+                      id="auth-modal-title"
+                      className="font-amiri text-2xl font-bold text-white sm:text-3xl"
                     >
-                      الاسم الكامل
-                    </label>
-                    <input
-                      id="auth-name"
-                      type="text"
-                      autoComplete="name"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="اكتب اسمك الكامل"
-                      maxLength={100}
-                      className="min-h-[42px] w-full rounded-xl border border-teal-400/20 bg-[#071112]/90 px-3.5 py-2 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#2DD4BF] focus:outline-none"
-                    />
+                      أهلاً <span className="text-[#2DD4BF]">بعودتك.</span>
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-300">
+                      بوابة الدخول الذكية إلى منصة المهر التعليمية
+                    </p>
                   </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="auth-email"
-                    className="mb-1 block text-[11px] font-semibold text-teal-200/80"
-                  >
-                    البريد الإلكتروني
-                  </label>
-                  <div className="relative">
-                    <Mail
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-teal-300/70"
-                    />
-                    <input
-                      id="auth-email"
-                      type="email"
-                      dir="ltr"
-                      autoComplete="email"
-                      inputMode="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="student@example.com"
-                      className="min-h-[42px] w-full rounded-xl border border-teal-400/20 bg-[#071112]/90 py-2 pr-9 pl-3 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#2DD4BF] focus:outline-none"
-                    />
-                  </div>
+                  <img
+                    src="/assets/almohr-logo.png"
+                    alt="شعار منصة المهر"
+                    className="h-8 w-auto shrink-0 rounded-lg bg-white/95 px-2 py-1 object-contain"
+                  />
                 </div>
 
-                {tab !== 'reset' && (
+                <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-teal-400/20 bg-[#071112] p-1">
+                  {(['login', 'register', 'reset'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setTab(t);
+                        setError('');
+                        setSuccessMessage('');
+                      }}
+                      className={`min-h-[34px] rounded-lg px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                        tab === t
+                          ? 'bg-[#14B8A6] text-[#042F2E]'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {t === 'login'
+                        ? 'دخول'
+                        : t === 'register'
+                          ? 'حساب جديد'
+                          : 'نسيت الرمز'}
+                    </button>
+                  ))}
+                </div>
+
+                <form onSubmit={handleEmailSubmit} className="mt-4 space-y-3">
+                  {tab === 'register' && (
+                    <div>
+                      <label
+                        htmlFor="auth-name"
+                        className="mb-1 block text-[11px] font-semibold text-teal-200/80"
+                      >
+                        الاسم الكامل
+                      </label>
+                      <input
+                        id="auth-name"
+                        type="text"
+                        autoComplete="name"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder="اكتب اسمك الكامل"
+                        maxLength={100}
+                        className="min-h-[42px] w-full rounded-xl border border-teal-400/20 bg-[#071112]/90 px-3.5 py-2 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#2DD4BF] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <label
-                      htmlFor="auth-password"
+                      htmlFor="auth-email"
                       className="mb-1 block text-[11px] font-semibold text-teal-200/80"
                     >
-                      كلمة المرور
+                      البريد الإلكتروني
                     </label>
                     <div className="relative">
-                      <Lock
+                      <Mail
                         aria-hidden="true"
                         className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-teal-300/70"
                       />
                       <input
-                        id="auth-password"
-                        type={showPassword ? 'text' : 'password'}
+                        id="auth-email"
+                        type="email"
                         dir="ltr"
-                        autoComplete={
-                          tab === 'register'
-                            ? 'new-password'
-                            : 'current-password'
-                        }
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="min-h-[42px] w-full rounded-xl border border-teal-400/20 bg-[#071112]/90 py-2 pr-9 pl-10 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#2DD4BF] focus:outline-none"
+                        autoComplete="email"
+                        inputMode="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="student@example.com"
+                        className="min-h-[42px] w-full rounded-xl border border-teal-400/20 bg-[#071112]/90 py-2 pr-9 pl-3 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#2DD4BF] focus:outline-none"
                       />
-                      <button
-                        type="button"
-                        aria-label={
-                          showPassword
-                            ? 'إخفاء كلمة المرور'
-                            : 'إظهار كلمة المرور'
-                        }
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute top-1/2 left-2.5 -translate-y-1/2 p-1 text-slate-400 hover:text-[#2DD4BF]"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
                     </div>
                   </div>
-                )}
 
-                {renderDomainErrorBox(true)}
-                {renderSuccessBox(true)}
+                  {tab !== 'reset' && (
+                    <div>
+                      <label
+                        htmlFor="auth-password"
+                        className="mb-1 block text-[11px] font-semibold text-teal-200/80"
+                      >
+                        كلمة المرور
+                      </label>
+                      <div className="relative">
+                        <Lock
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-teal-300/70"
+                        />
+                        <input
+                          id="auth-password"
+                          type={showPassword ? 'text' : 'password'}
+                          dir="ltr"
+                          autoComplete={
+                            tab === 'register'
+                              ? 'new-password'
+                              : 'current-password'
+                          }
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="min-h-[42px] w-full rounded-xl border border-teal-400/20 bg-[#071112]/90 py-2 pr-9 pl-10 text-sm text-white placeholder-slate-500 transition-colors focus:border-[#2DD4BF] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label={
+                            showPassword
+                              ? 'إخفاء كلمة المرور'
+                              : 'إظهار كلمة المرور'
+                          }
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="absolute top-1/2 left-2.5 -translate-y-1/2 p-1 text-slate-400 hover:text-[#2DD4BF]"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-                <button
-                  type="submit"
-                  disabled={loadingProvider !== null}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2DD4BF] to-[#14B8A6] px-5 py-2 text-sm font-bold text-[#042F2E] shadow-[0_0_24px_rgba(45,212,191,0.35)] transition-all hover:brightness-105 disabled:opacity-50"
-                >
-                  <span>
-                    {loadingProvider === 'email'
-                      ? 'جارٍ التنفيذ...'
-                      : tab === 'register'
-                        ? 'إنشاء الحساب ←'
-                        : tab === 'reset'
-                          ? 'إرسال الرابط ←'
-                          : 'تسجيل الدخول ←'}
-                  </span>
-                </button>
-              </form>
+                  {renderDomainErrorBox(true)}
+                  {renderSuccessBox(true)}
 
-              <div className="my-3.5 flex items-center gap-2">
-                <span className="h-px flex-1 bg-teal-400/15" />
-                <span className="text-[10px] text-slate-400">أو عبر</span>
-                <span className="h-px flex-1 bg-teal-400/15" />
-              </div>
+                  <button
+                    type="submit"
+                    disabled={loadingProvider !== null}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2DD4BF] to-[#14B8A6] px-5 py-2 text-sm font-bold text-[#042F2E] shadow-[0_0_24px_rgba(45,212,191,0.35)] transition-all hover:brightness-105 disabled:opacity-50"
+                  >
+                    <span>
+                      {loadingProvider === 'email'
+                        ? 'جارٍ التنفيذ...'
+                        : tab === 'register'
+                          ? 'إنشاء الحساب ←'
+                          : tab === 'reset'
+                            ? 'إرسال الرابط ←'
+                            : 'تسجيل الدخول ←'}
+                    </span>
+                  </button>
+                </form>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={loadingProvider !== null}
-                  onClick={handleGoogle}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-teal-400/20 bg-[#071112] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#2DD4BF] disabled:opacity-60 whitespace-nowrap"
-                >
-                  <GoogleLogo />
-                  <span>
-                    {loadingProvider === 'google' ? 'جارٍ...' : 'حساب جوجل'}
-                  </span>
-                </button>
+                <div className="my-3.5 flex items-center gap-2">
+                  <span className="h-px flex-1 bg-teal-400/15" />
+                  <span className="text-[10px] text-slate-400">أو عبر</span>
+                  <span className="h-px flex-1 bg-teal-400/15" />
+                </div>
 
-                <button
-                  type="button"
-                  disabled={loadingProvider !== null}
-                  onClick={handleFacebook}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#1877F2] px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 whitespace-nowrap"
-                >
-                  <FacebookLogo />
-                  <span>
-                    {loadingProvider === 'facebook' ? 'جارٍ...' : 'فيسبوك'}
-                  </span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={loadingProvider !== null}
+                    onClick={handleGoogle}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-teal-400/20 bg-[#071112] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#2DD4BF] disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <GoogleLogo />
+                    <span>
+                      {loadingProvider === 'google' ? 'جارٍ...' : 'حساب جوجل'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={loadingProvider !== null}
+                    onClick={handleFacebook}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#1877F2] px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <FacebookLogo />
+                    <span>
+                      {loadingProvider === 'facebook' ? 'جارٍ...' : 'فيسبوك'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     );
